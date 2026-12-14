@@ -1,0 +1,32 @@
+name: release on tag
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: tests
+        run: python -m unittest discover -s tests -v
+      - name: pack game
+        run: |
+          cd game/YarikStrike
+          zip -r "../../1.0.0.zip" project.godot main.gd main.tscn icon.png export_presets.cfg
+          cd ../..
+          mv 1.0.0.zip "${GITHUB_REF_NAME}.zip"
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: ${{ github.ref_name }}.zip
+          draft: false
+          prerelease: false
