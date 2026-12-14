@@ -3913,11 +3913,11 @@ func _process(delta: float) -> void:
 			cam_v2.rotation = Vector3(p2_pitch, p2_yaw, 0.0)
 	if state["mode"] != "playing" or state["paused"] or state["console"]:
 		return
-	killcam_t = maxf(0.0, killcam_t - delta)
+	killcam_t = maxf(0.0, killcam_t - delta / maxf(0.01, Engine.time_scale))
 	if killcam_t <= 0.0 and Engine.time_scale != 1.0:
 		Engine.time_scale = 1.0
 	if not alive:
-		respawn_t -= delta
+		respawn_t -= delta / maxf(0.01, Engine.time_scale)
 		_update_death_screen()
 		if respawn_t <= 0:
 			respawn_player()
@@ -4834,12 +4834,16 @@ func _update_bots(delta: float) -> void:
 		if dist > 0.1:
 			node.look_at(node.global_position + to, Vector3.UP)
 		var role := str(node.get_meta("role", "assault"))
-		var keep_far := 22.0 if role == "sniper" else (10.0 if role == "runner" else 14.0)
-		var keep_near := 14.0 if role == "sniper" else (3.0 if role == "runner" else 5.0)
-		var spd := 5.4 if role == "runner" else (3.4 if role == "sniper" else 4.2)
+		var keep_far := 26.0 if role == "sniper" else (8.0 if role == "runner" else 18.0)
+		var keep_near := 18.0 if role == "sniper" else (2.0 if role == "runner" else 8.0)
+		var spd := 4.3 if role == "runner" else (2.7 if role == "sniper" else 3.5)
 		var see_q := PhysicsRayQueryParameters3D.create(node.global_position + Vector3(0, 1.4, 0), player.global_position + Vector3(0, 1.2, 0), 0xFFFFFFFF, [node.get_rid()])
 		var see_hit := get_world_3d().direct_space_state.intersect_ray(see_q)
 		var sees_player: bool = (not see_hit.is_empty()) and see_hit["collider"] == player
+		var was_seen := bool(b.get("seen", false))
+		b["seen"] = sees_player
+		if sees_player and not was_seen:
+			b["react"] = randf_range(0.5, 1.1)
 		if sees_player or not b.has("last_seen"):
 			b["last_seen"] = player.global_position
 		var move_dir := Vector3.ZERO
@@ -4876,6 +4880,8 @@ func _update_bots(delta: float) -> void:
 				if d_to < 24.0:
 					_play_sfx("step")
 		b["cd"] -= delta
+		if float(b.get("react", 0.0)) > 0.0:
+			b["react"] = float(b["react"]) - delta
 		if b.has("nade_t") and float(b["nade_t"]) > 0.0:
 			b["nade_t"] = float(b["nade_t"]) - delta
 			if float(b["nade_t"]) <= 0.0:
@@ -4895,7 +4901,7 @@ func _update_bots(delta: float) -> void:
 					continue
 				if float(o["hp"]) < 100.0 and o["node"].global_position.distance_to(node.global_position) < 7.0:
 					o["hp"] = min(100.0, float(o["hp"]) + 12.0 * delta)
-		if b["cd"] <= 0 and dist < 50 and alive and not _in_smoke(node.global_position) and not bool(state.get("training", false)):
+		if b["cd"] <= 0 and float(b.get("react", 0.0)) <= 0.0 and dist < 30 and alive and not _in_smoke(node.global_position) and not bool(state.get("training", false)):
 			var from := node.global_position + Vector3(0, 1.4, 0)
 			var off := float(b.get("aim_off", 0.0))
 			var target := player.global_position + Vector3(off * dist * 0.05, 1.2 + off * 0.35, off * dist * 0.05)
@@ -4903,12 +4909,20 @@ func _update_bots(delta: float) -> void:
 			var hit := get_world_3d().direct_space_state.intersect_ray(q)
 			if hit and hit["collider"] == player:
 				var r2 := str(node.get_meta("role", "assault"))
-				b["cd"] = randf_range(0.8, 1.2) if r2 == "sniper" else (randf_range(0.2, 0.35) if r2 == "runner" else randf_range(0.26, 0.5))
-				var acc: float = clamp(0.92 - dist * 0.006, 0.6, 0.92) * _difficulty_mult()
+				var burst: int = int(b.get("burst", 0))
+				if burst <= 0:
+					b["burst"] = 3
+					b["cd"] = randf_range(1.2, 1.8) if r2 == "sniper" else (randf_range(0.9, 1.4) if r2 == "runner" else randf_range(0.8, 1.3))
+				else:
+					b["burst"] = burst - 1
+					b["cd"] = randf_range(0.15, 0.22)
+				var acc: float = clamp(0.70 - dist * 0.012, 0.30, 0.70) * _difficulty_mult()
 				if r2 == "sniper":
-					acc = clamp(acc + 0.12, 0.5, 0.99)
-				acc = clamp(acc, 0.45, 0.98)
-				b["aim_off"] = lerp(float(b.get("aim_off", 0.0)), randf_range(-0.7, 0.7), 0.5)
+					acc = clamp(acc + 0.08, 0.28, 0.78)
+				if move_dir.length() > 0.1:
+					acc *= 0.6
+				acc = clamp(acc, 0.2, 0.78)
+				b["aim_off"] = lerp(float(b.get("aim_off", 0.0)), randf_range(-1.4, 1.4), 0.4)
 				_spawn_tracer(from, hit["position"], Color("ffcf7a"))
 				_play_sfx("enemy")
 				if randf() < acc:
@@ -7923,7 +7937,7 @@ var store_xp_lbl: Label
 var store_hint: Label
 var rec_panel: Control
 
-const BOT_DMG := 29.0
+const BOT_DMG := 22.0
 const SKINS := {
 	"default": {"name": "Стандарт", "price": 0, "color": "c8322a"},
 	"red": {"name": "Красный", "price": 0, "color": "c8322a"},
