@@ -17,6 +17,7 @@ var state := {
 	"kills": 0, "deaths": 0, "god": false, "noclip": false,
 	"bhop": false, "ultrabhop": false, "inf_ammo": true, "fps_cap": 120, "show_fps": false, "show_speedo": false, "bhop_ramp": 0.0, "bhop_time": 0.0, "bhop_step": 0,
 	"game_mode": "dm", "map": "dust", "sens": 1.0, "quality": "normal",
+	"shield": false, "laser": false, "suppressor": false, "medkits": 2, "coins": 0,
 	"bot_count": 5, "difficulty": "normal", "match_kills": 5, "round_limit": 115, "start_money": 800,
 	"fov": 75.0, "gravity": 22.0, "timescale": 1.0, "hint": "",
 	"mod_dmg": 0.0, "mod_nodelay": false, "mod_inf": false, "money": 800, "buy_open": false, "round_t": 0.0, "team": "ct", "round": 1, "round_wins": 0, "round_losses": 0
@@ -132,9 +133,11 @@ var weapons := {
 	"portal": {"name": "ПОРТАЛЬНАЯ ПУШКА", "mag": 1, "dmg": 0.0, "rpm": 120.0, "auto": false, "reload": 0.0, "kick": 0.006, "spread": 0.0, "melee": false, "portal": true, "bomb": false},
 	"bomb": {"name": "C4", "mag": 1, "dmg": 0.0, "rpm": 60.0, "auto": false, "reload": 0.0, "kick": 0.0, "spread": 0.0, "melee": false, "portal": false, "bomb": true},
 	"shotgun": {"name": "ДРОБОВИК", "mag": 7, "dmg": 17.0, "rpm": 80.0, "auto": false, "reload": 3.1, "kick": 0.05, "spread": 0.055, "melee": false, "portal": false, "bomb": false, "pellets": 8},
+	"pp": {"name": "ПП-К", "mag": 35, "dmg": 26.0, "rpm": 900.0, "auto": true, "reload": 1.9, "kick": 0.012, "spread": 0.02, "melee": false, "portal": false, "bomb": false},
+	"revolver": {"name": "РЕВОЛЬВЕР", "mag": 6, "dmg": 80.0, "rpm": 180.0, "auto": false, "reload": 2.6, "kick": 0.06, "spread": 0.004, "melee": false, "portal": false, "bomb": false},
 	"sniper": {"name": "AWM-K", "mag": 5, "dmg": 115.0, "rpm": 45.0, "auto": false, "reload": 3.4, "kick": 0.09, "spread": 0.0015, "melee": false, "portal": false, "bomb": false}
 }
-var ammo := {"rifle": 30, "pistol": 12, "shotgun": 7, "sniper": 5}
+var ammo := {"rifle": 30, "pistol": 12, "shotgun": 7, "sniper": 5, "pp": 35, "revolver": 6}
 var weapon := "rifle"
 var fire_cd := 0.0
 var reload_t := 0.0
@@ -1951,6 +1954,12 @@ func _build_menu() -> void:
 	menu_mode.add_item("дуэль 1x1 — один фраг", 3)
 	menu_mode.add_item("выживание — волны ботов", 4)
 	menu_mode.add_item("захват точки — 30 сек", 5)
+	menu_mode.add_item("один выстрел — 1 hp", 6)
+	menu_mode.add_item("снайперская дуэль", 7)
+	menu_mode.add_item("пистолетный дэзматч", 8)
+	menu_mode.add_item("тренировка — боты не стреляют", 9)
+	menu_mode.add_item("босс-волны", 10)
+	menu_mode.add_item("королевская — 10 ботов", 11)
 	menu_mode.custom_minimum_size = Vector2(300, 30)
 	rowm.add_child(menu_mode)
 	vb.add_child(rowm)
@@ -2928,6 +2937,7 @@ func _load_profile() -> void:
 		Engine.max_fps = int(state["fps_cap"]) if int(state["fps_cap"]) > 0 else 120
 		state["show_fps"] = bool(cf.get_value("profile", "show_fps", false))
 		state["show_speedo"] = bool(cf.get_value("profile", "show_speedo", false))
+		state["coins"] = int(cf.get_value("profile", "coins", 0))
 		state["bot_count"] = int(cf.get_value("match", "bot_count", 5))
 		state["difficulty"] = str(cf.get_value("match", "difficulty", "normal"))
 		state["match_kills"] = int(cf.get_value("match", "match_kills", 5))
@@ -2973,6 +2983,7 @@ func _save_profile() -> void:
 	cf.set_value("profile", "fps_cap", int(state.get("fps_cap", 120)))
 	cf.set_value("profile", "show_fps", bool(state.get("show_fps", false)))
 	cf.set_value("profile", "show_speedo", bool(state.get("show_speedo", false)))
+	cf.set_value("profile", "coins", int(state.get("coins", 0)))
 	cf.set_value("match", "bot_count", int(state.get("bot_count", 5)))
 	cf.set_value("match", "difficulty", str(state.get("difficulty", "normal")))
 	cf.set_value("match", "match_kills", int(state.get("match_kills", 5)))
@@ -3588,6 +3599,13 @@ func _input(event: InputEvent) -> void:
 			KEY_5: switch_weapon("bomb")
 			KEY_6: switch_weapon("shotgun")
 			KEY_7: switch_weapon("sniper")
+			KEY_9: switch_weapon("pp")
+			KEY_0: switch_weapon("revolver")
+			KEY_L: toggle_laser()
+			KEY_K: toggle_suppressor()
+			KEY_N: place_mine()
+			KEY_F: toggle_shield()
+			KEY_H: use_medkit()
 			KEY_G: throw_grenade()
 			KEY_C:
 				if player.is_on_floor() and slide_t <= 0.0:
@@ -3733,6 +3751,8 @@ func _physics_process(delta: float) -> void:
 
 func _process(delta: float) -> void:
 	_autosave(delta)
+	_tick_mines(delta)
+	_tick_zones(delta)
 	if state["mode"] == "playing" and not state["paused"]:
 		if state["game_mode"] == "survival":
 			state["wave_t"] = float(state["wave_t"]) + delta
@@ -4447,6 +4467,8 @@ func _win() -> void:
 func hurt_player(dmg: float) -> void:
 	if not alive or state["god"] or invuln > 0:
 		return
+	if bool(state.get("shield", false)):
+		dmg *= 0.25
 	if armor > 0.0:
 		var absorbed: float = min(armor, dmg * 0.5)
 		armor -= absorbed
@@ -4638,7 +4660,9 @@ func _match_end(won: bool, draw := false) -> void:
 	if state["game_mode"] == "buy" or bool(state.get("duel", false)):
 		round_info = "\nраунды: %d : %d  (%d/8)" % [int(state["round_wins"]), int(state["round_losses"]), int(state.get("round", 1))]
 	var hist := _match_history_text()
-	result_stats.text = "фраги: %d\nсмерти: %d\nK/D: %.2f\nкарта: %s%s\n\nпрошлые матчи:\n%s" % [kills, deaths, kd, str(state["map"]).to_upper(), round_info, hist]
+	var coins_gain := 5 + kills
+	state["coins"] = int(state.get("coins", 0)) + coins_gain
+	result_stats.text = "фраги: %d\nсмерти: %d\nK/D: %.2f\nкарта: %s%s\nмонеты: +%d (всего %d)\n\nпрошлые матчи:\n%s" % [kills, deaths, kd, str(state["map"]).to_upper(), round_info, coins_gain, int(state["coins"]), hist]
 	_save_match_result(won and not draw, kills, deaths, int(state["round_wins"]), int(state["round_losses"]))
 	total_matches += 1
 	if won and not draw:
@@ -4762,7 +4786,26 @@ func _update_bots(delta: float) -> void:
 				if d_to < 24.0:
 					_play_sfx("step")
 		b["cd"] -= delta
-		if b["cd"] <= 0 and dist < 50 and alive:
+		if b.has("nade_t") and float(b["nade_t"]) > 0.0:
+			b["nade_t"] = float(b["nade_t"]) - delta
+			if float(b["nade_t"]) <= 0.0:
+				var np: Vector3 = b["nade_pos"]
+				if player.global_position.distance_to(np) < 6.0 and alive:
+					hurt_player(55.0)
+				_play_sfx("win")
+		b["nade_cd"] = float(b.get("nade_cd", randf_range(4.0, 8.0))) - delta
+		if float(b["nade_cd"]) <= 0.0 and dist < 24.0 and dist > 6.0 and not bool(state.get("training", false)):
+			b["nade_cd"] = randf_range(7.0, 12.0)
+			b["nade_t"] = 1.4
+			b["nade_pos"] = player.global_position
+			_feed("бот бросил гранату")
+		if str(b.get("role", "")) == "medic":
+			for o in bots:
+				if o == b or o["dead"] or not is_instance_valid(o["node"]):
+					continue
+				if float(o["hp"]) < 100.0 and o["node"].global_position.distance_to(node.global_position) < 7.0:
+					o["hp"] = min(100.0, float(o["hp"]) + 12.0 * delta)
+		if b["cd"] <= 0 and dist < 50 and alive and not _in_smoke(node.global_position) and not bool(state.get("training", false)):
 			var from := node.global_position + Vector3(0, 1.4, 0)
 			var off := float(b.get("aim_off", 0.0))
 			var target := player.global_position + Vector3(off * dist * 0.05, 1.2 + off * 0.35, off * dist * 0.05)
@@ -5508,6 +5551,36 @@ func start_game(split_mode := false) -> void:
 		state["game_mode"] = "capture"
 		state["bot_count"] = 3
 		state["cap_t"] = 0.0
+	elif _mi == 6:
+		state["game_mode"] = "dm"
+		state["bot_count"] = 1
+		state["match_kills"] = 1
+		hp = 1.0
+	elif _mi == 7:
+		state["game_mode"] = "dm"
+		state["bot_count"] = 1
+		state["match_kills"] = 3
+		weapon = "sniper"
+	elif _mi == 8:
+		state["game_mode"] = "dm"
+		state["bot_count"] = 4
+		state["match_kills"] = 10
+		weapon = "pistol"
+	elif _mi == 9:
+		state["training"] = true
+		state["bot_count"] = 3
+		state["match_kills"] = 20
+	elif _mi == 10:
+		state["game_mode"] = "survival"
+		state["boss"] = true
+		state["bot_count"] = 1
+		state["match_kills"] = 999
+		state["wave"] = 1
+		state["wave_t"] = 0.0
+	elif _mi == 11:
+		state["game_mode"] = "dm"
+		state["bot_count"] = 10
+		state["match_kills"] = 10
 	has_bomb = state["game_mode"] == "buy" and str(state["team"]) == "t"
 	state["round"] = 1
 	state["round_wins"] = 0
@@ -5574,7 +5647,7 @@ func spawn_bot(pos: Vector3, bname: String) -> void:
 	b.collision_layer = 4
 	b.collision_mask = 1
 	b.position = pos
-	b.set_meta("role", ["assault", "runner", "sniper"][bots.size() % 3])
+	b.set_meta("role", ["assault", "runner", "sniper", "medic"][bots.size() % 4])
 	var cs := CollisionShape3D.new()
 	var cap := CapsuleShape3D.new()
 	cap.radius = 0.32
@@ -7639,6 +7712,36 @@ func _start_custom_map(key: String) -> void:
 		state["game_mode"] = "capture"
 		state["bot_count"] = 3
 		state["cap_t"] = 0.0
+	elif _mi == 6:
+		state["game_mode"] = "dm"
+		state["bot_count"] = 1
+		state["match_kills"] = 1
+		hp = 1.0
+	elif _mi == 7:
+		state["game_mode"] = "dm"
+		state["bot_count"] = 1
+		state["match_kills"] = 3
+		weapon = "sniper"
+	elif _mi == 8:
+		state["game_mode"] = "dm"
+		state["bot_count"] = 4
+		state["match_kills"] = 10
+		weapon = "pistol"
+	elif _mi == 9:
+		state["training"] = true
+		state["bot_count"] = 3
+		state["match_kills"] = 20
+	elif _mi == 10:
+		state["game_mode"] = "survival"
+		state["boss"] = true
+		state["bot_count"] = 1
+		state["match_kills"] = 999
+		state["wave"] = 1
+		state["wave_t"] = 0.0
+	elif _mi == 11:
+		state["game_mode"] = "dm"
+		state["bot_count"] = 10
+		state["match_kills"] = 10
 	has_bomb = state["game_mode"] == "buy" and str(state["team"]) == "t"
 	state["round"] = 1
 	state["round_wins"] = 0
@@ -8331,3 +8434,121 @@ func _refresh_friends() -> void:
 		bd.pressed.connect(func(): _friends_remove(nm))
 		row.add_child(bd)
 		friends_box.add_child(row)
+
+
+var mines: Array = []
+var smoke_zones: Array = []
+var fire_zones: Array = []
+
+
+func toggle_shield() -> void:
+	state["shield"] = not bool(state.get("shield", false))
+	_show_hint("щит: %s" % ("включён" if state["shield"] else "выключен"))
+
+
+func toggle_laser() -> void:
+	state["laser"] = not bool(state.get("laser", false))
+	_show_hint("лазерный прицел: %s" % ("вкл" if state["laser"] else "выкл"))
+
+
+func toggle_suppressor() -> void:
+	state["suppressor"] = not bool(state.get("suppressor", false))
+	_show_hint("глушитель: %s" % ("вкл" if state["suppressor"] else "выкл"))
+
+
+func use_medkit() -> void:
+	var n: int = int(state.get("medkits", 0))
+	if n <= 0:
+		_show_hint("нет аптечек")
+		return
+	if hp >= 100.0:
+		_show_hint("здоровье полное")
+		return
+	state["medkits"] = n - 1
+	hp = minf(100.0, hp + 50.0)
+	_show_hint("аптечка: +50 hp (осталось %d)" % (n - 1))
+	_play_sfx("beep")
+
+
+func place_mine() -> void:
+	if not alive:
+		return
+	var pos: Vector3 = player.global_position + Vector3(0, 0.1, 0)
+	var mi := MeshInstance3D.new()
+	var sm := CylinderMesh.new()
+	sm.top_radius = 0.18
+	sm.bottom_radius = 0.18
+	sm.height = 0.06
+	mi.mesh = sm
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color("ffb347")
+	mi.material_override = m
+	level_root.add_child(mi)
+	mi.global_position = pos
+	mines.append({"node": mi, "pos": pos, "arm": 1.0})
+	_show_hint("мина установлена")
+	_play_sfx("reload")
+
+
+func _tick_mines(delta: float) -> void:
+	var keep: Array = []
+	for m in mines:
+		if not is_instance_valid(m["node"]):
+			continue
+		m["arm"] = float(m["arm"]) - delta
+		if float(m["arm"]) <= 0.0:
+			var p: Vector3 = m["pos"]
+			var blow := false
+			for b in bots:
+				if b["dead"] or not is_instance_valid(b["node"]):
+					continue
+				if b["node"].global_position.distance_to(p) < 1.6:
+					blow = true
+					break
+			if player.global_position.distance_to(p) < 1.6 and alive:
+				blow = true
+			if blow:
+				for b in bots:
+					if not b["dead"] and is_instance_valid(b["node"]):
+						var d: float = b["node"].global_position.distance_to(p)
+						if d < 5.0:
+							damage_bot(b, 150.0 * (1.0 - d / 5.0))
+				var pd := player.global_position.distance_to(p)
+				if pd < 5.0:
+					hurt_player(60.0 * (1.0 - pd / 5.0))
+				for i in range(10):
+					_spawn_spark(p + Vector3(randf_range(-0.8, 0.8), 0.6, randf_range(-0.8, 0.8)), Color("ffcc66"))
+				_play_sfx("win")
+				m["node"].queue_free()
+				continue
+		keep.append(m)
+	mines = keep
+
+
+func _tick_zones(delta: float) -> void:
+	var keep_s: Array = []
+	for z in smoke_zones:
+		z["life"] = float(z["life"]) - delta
+		if float(z["life"]) > 0.0:
+			keep_s.append(z)
+	smoke_zones = keep_s
+	var keep_f: Array = []
+	for z in fire_zones:
+		z["life"] = float(z["life"]) - delta
+		var p: Vector3 = z["pos"]
+		if player.global_position.distance_to(p) < 3.0 and alive:
+			hurt_player(9.0 * delta)
+		for b in bots:
+			if not b["dead"] and is_instance_valid(b["node"]):
+				if b["node"].global_position.distance_to(p) < 3.0:
+					damage_bot(b, 22.0 * delta)
+		if float(z["life"]) > 0.0:
+			keep_f.append(z)
+	fire_zones = keep_f
+
+
+func _in_smoke(pos: Vector3) -> bool:
+	for z in smoke_zones:
+		if pos.distance_to(z["pos"]) < 6.0:
+			return true
+	return false
