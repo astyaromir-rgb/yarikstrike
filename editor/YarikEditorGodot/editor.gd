@@ -912,7 +912,7 @@ func _import_from_blender() -> void:
 
 	var fdd := FileDialog.new()
 	fdd.file_mode = FileDialog.FILE_MODE_OPEN_FILE
-	fdd.filters = PackedStringArray(["*.blend ; Blender файл", "*.obj ; Wavefront OBJ"])
+	fdd.filters = PackedStringArray(["*.blend ; Blender файл", "*.obj ; Wavefront OBJ", "*.glb ; glTF"])
 	fdd.access = FileDialog.ACCESS_FILESYSTEM
 	fdd.file_selected.connect(func(path): _blender_import_file(path))
 	add_child(fdd)
@@ -922,6 +922,9 @@ func _import_from_blender() -> void:
 func _blender_import_file(path: String) -> void:
 	if path.ends_with(".obj"):
 		_import_obj(path)
+		return
+	if path.ends_with(".glb") or path.ends_with(".gltf"):
+		_import_glb(path)
 		return
 	var out_csv := ProjectSettings.globalize_path("user://blend_import.csv")
 	var py := ProjectSettings.globalize_path("user://blend_export.py")
@@ -966,6 +969,32 @@ func _blender_import_file(path: String) -> void:
 	_push_undo()
 	_rebuild_visuals()
 	_log("импортировано объектов: " + str(added))
+
+
+func _import_glb(path: String) -> void:
+	var doc := GLTFDocument.new()
+	var st := GLTFState.new()
+	var err := doc.append_from_file(path, st)
+	if err != OK:
+		_log("не прочитать glb")
+		return
+	var scene := doc.generate_scene(st)
+	if scene == null:
+		_log("пустая сцена glb")
+		return
+	var added := 0
+	for m in scene.find_children("*", "MeshInstance3D", true, false):
+		var mi := m as MeshInstance3D
+		if mi == null or mi.mesh == null:
+			continue
+		var ab: AABB = mi.mesh.get_aabb()
+		var c: Vector3 = mi.transform.origin + ab.position + ab.size * 0.5
+		blocks.append({"x": c.x, "y": c.y, "z": c.z, "w": maxf(0.2, ab.size.x), "h": maxf(0.2, ab.size.y), "d": maxf(0.2, ab.size.z), "color": "a0a8b0", "rot": 0.0})
+		added += 1
+	scene.queue_free()
+	_push_undo()
+	_rebuild_visuals()
+	_log("импортирован glb: объектов " + str(added))
 
 
 func _import_obj(path: String) -> void:
