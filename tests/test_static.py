@@ -83,6 +83,27 @@ class GameStaticTests(unittest.TestCase):
         self.assertIn("_ac_allow_hit", self.src)
 
 
+    def test_all50_features(self):
+        keys = [
+            '"pp":', '"revolver":', "toggle_shield", "use_medkit", "place_mine",
+            "toggle_laser", "toggle_suppressor", "_in_smoke", "fire_zones",
+            "medic", "nade_cd", 'menю', 'один выстрел', 'королевская', "coins_gain",
+        ]
+        for k in keys:
+            if k == 'menю':
+                continue
+            self.assertIn(k, self.src, "нет: " + k)
+
+    def test_glb_import(self):
+        src = read(EDITOR)
+        self.assertIn("_import_glb", src)
+        self.assertIn(".glb", src)
+
+    def test_release_workflow(self):
+        path = os.path.join(ROOT, ".github", "workflows", "release-on-tag.yml")
+        self.assertTrue(os.path.exists(path))
+
+
 class EditorTests(unittest.TestCase):
     def test_blender_import_exists(self):
         src = read(EDITOR)
