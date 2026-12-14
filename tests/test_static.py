@@ -23,7 +23,7 @@ class GameStaticTests(unittest.TestCase):
         self.assertNotIn("respawn_t = 999.0", self.src)
 
     def test_bot_damage_constant(self):
-        self.assertIn("const BOT_DMG := 29.0", self.src)
+        self.assertIn("const BOT_DMG := 22.0", self.src)
         self.assertIn("hurt_player(BOT_DMG", self.src)
 
     def test_duel_eight_rounds(self):
