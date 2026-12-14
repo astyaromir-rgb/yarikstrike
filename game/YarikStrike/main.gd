@@ -139,6 +139,14 @@ var weapons := {
 }
 var ammo := {"rifle": 30, "pistol": 12, "shotgun": 7, "sniper": 5, "pp": 35, "revolver": 6}
 var weapon := "rifle"
+var shots_fired := 0
+var hits_landed := 0
+var damage_dealt := 0.0
+var cross_scale := 1.0
+var ui_scale := 1.0
+var mines: Array = []
+var smoke_zones: Array = []
+var fire_zones: Array = []
 var fire_cd := 0.0
 var reload_t := 0.0
 var heat := 0.0
@@ -361,6 +369,7 @@ func _ready() -> void:
 	_load_profile()
 	_load_achievements()
 	_daily_load()
+	_weekly_load()
 	_boot_log("загрузка карты")
 	load_map("dust")
 	_boot_log("готово")
@@ -2101,6 +2110,26 @@ func _build_menu() -> void:
 	cf_spd.toggled.connect(_on_hud_speed)
 	rowhud.add_child(cf_spd)
 	vb.add_child(rowhud)
+	var rowcross := _cs_row("Размер прицела")
+	var crs := HSlider.new()
+	crs.min_value = 0.6
+	crs.max_value = 1.6
+	crs.step = 0.05
+	crs.value = cross_scale
+	crs.custom_minimum_size = Vector2(300, 20)
+	crs.value_changed.connect(func(v): cross_scale = v; _save_profile())
+	rowcross.add_child(crs)
+	vb.add_child(rowcross)
+	var rowui := _cs_row("Масштаб интерфейса")
+	var uis := HSlider.new()
+	uis.min_value = 0.8
+	uis.max_value = 1.3
+	uis.step = 0.05
+	uis.value = ui_scale
+	uis.custom_minimum_size = Vector2(300, 20)
+	uis.value_changed.connect(func(v): ui_scale = v; _save_profile())
+	rowui.add_child(uis)
+	vb.add_child(rowui)
 
 	var rowfov := _cs_row("FOV")
 	var fov_slider := HSlider.new()
@@ -2938,6 +2967,8 @@ func _load_profile() -> void:
 		state["show_fps"] = bool(cf.get_value("profile", "show_fps", false))
 		state["show_speedo"] = bool(cf.get_value("profile", "show_speedo", false))
 		state["coins"] = int(cf.get_value("profile", "coins", 0))
+		cross_scale = float(cf.get_value("profile", "cross_scale", 1.0))
+		ui_scale = float(cf.get_value("profile", "ui_scale", 1.0))
 		state["bot_count"] = int(cf.get_value("match", "bot_count", 5))
 		state["difficulty"] = str(cf.get_value("match", "difficulty", "normal"))
 		state["match_kills"] = int(cf.get_value("match", "match_kills", 5))
@@ -2984,6 +3015,8 @@ func _save_profile() -> void:
 	cf.set_value("profile", "show_fps", bool(state.get("show_fps", false)))
 	cf.set_value("profile", "show_speedo", bool(state.get("show_speedo", false)))
 	cf.set_value("profile", "coins", int(state.get("coins", 0)))
+	cf.set_value("profile", "cross_scale", cross_scale)
+	cf.set_value("profile", "ui_scale", ui_scale)
 	cf.set_value("match", "bot_count", int(state.get("bot_count", 5)))
 	cf.set_value("match", "difficulty", str(state.get("difficulty", "normal")))
 	cf.set_value("match", "match_kills", int(state.get("match_kills", 5)))
@@ -3580,6 +3613,10 @@ func _input(event: InputEvent) -> void:
 			_toggle_mod_menu(not mod_menu.visible)
 			get_viewport().set_input_as_handled()
 			return
+		if key == KEY_ENTER and state["mode"] == "playing" and not state["paused"]:
+			_open_chat()
+			get_viewport().set_input_as_handled()
+			return
 		if state["console"] or state["paused"] or state["mode"] != "playing":
 			return
 		if binds.has(key) and str(binds[key]) != "":
@@ -3751,6 +3788,11 @@ func _physics_process(delta: float) -> void:
 
 func _process(delta: float) -> void:
 	_autosave(delta)
+	if cross != null and is_instance_valid(cross):
+		cross.scale = Vector2(cross_scale, cross_scale)
+	var vp2 := get_viewport()
+	if vp2 != null:
+		vp2.content_scale_factor = ui_scale
 	_tick_mines(delta)
 	_tick_zones(delta)
 	if state["mode"] == "playing" and not state["paused"]:
@@ -3975,6 +4017,7 @@ func try_fire(alt: bool) -> void:
 		fire_portal(alt)
 		flash_t = 0.05
 		return
+	shots_fired += 1
 	if state["mod_inf"]:
 		ammo[weapon] = int(weapons[weapon]["mag"])
 	if ammo[weapon] <= 0:
@@ -4298,6 +4341,8 @@ func damage_bot(b, dmg: float) -> void:
 	b["hp"] -= dmg
 	flash_t = 0.05
 	b["last_dmg"] = dmg
+	hits_landed += 1
+	damage_dealt += maxf(0.0, dmg)
 	_spawn_blood(b["node"].global_position + Vector3(0, 1.1, 0), dmg)
 	if b["hp"] <= 0:
 		kill_bot(b)
@@ -4662,7 +4707,7 @@ func _match_end(won: bool, draw := false) -> void:
 	var hist := _match_history_text()
 	var coins_gain := 5 + kills
 	state["coins"] = int(state.get("coins", 0)) + coins_gain
-	result_stats.text = "фраги: %d\nсмерти: %d\nK/D: %.2f\nкарта: %s%s\nмонеты: +%d (всего %d)\n\nпрошлые матчи:\n%s" % [kills, deaths, kd, str(state["map"]).to_upper(), round_info, coins_gain, int(state["coins"]), hist]
+	result_stats.text = "фраги: %d\nсмерти: %d\nK/D: %.2f\nточность: %.0f%%   урон: %.0f\nкарта: %s%s\nмонеты: +%d (всего %d)\n\nпрошлые матчи:\n%s" % [kills, deaths, kd, (100.0 * float(hits_landed) / float(shots_fired)) if shots_fired > 0 else 0.0, damage_dealt, str(state["map"]).to_upper(), round_info, coins_gain, int(state["coins"]), hist]
 	_save_match_result(won and not draw, kills, deaths, int(state["round_wins"]), int(state["round_losses"]))
 	total_matches += 1
 	if won and not draw:
@@ -4670,6 +4715,11 @@ func _match_end(won: bool, draw := false) -> void:
 		daily_wins += 1
 	_daily_check()
 	total_kills += kills
+	weekly_kills += kills
+	weekly_matches += 1
+	if won and not draw:
+		weekly_wins += 1
+	_weekly_check()
 	total_deaths += deaths
 	if won:
 		xp += randi_range(25, 50)
@@ -4764,8 +4814,21 @@ func _update_bots(delta: float) -> void:
 		var keep_far := 22.0 if role == "sniper" else (10.0 if role == "runner" else 14.0)
 		var keep_near := 14.0 if role == "sniper" else (3.0 if role == "runner" else 5.0)
 		var spd := 5.4 if role == "runner" else (3.4 if role == "sniper" else 4.2)
+		var see_q := PhysicsRayQueryParameters3D.create(node.global_position + Vector3(0, 1.4, 0), player.global_position + Vector3(0, 1.2, 0), 0xFFFFFFFF, [node.get_rid()])
+		var see_hit := get_world_3d().direct_space_state.intersect_ray(see_q)
+		var sees_player: bool = (not see_hit.is_empty()) and see_hit["collider"] == player
+		if sees_player or not b.has("last_seen"):
+			b["last_seen"] = player.global_position
 		var move_dir := Vector3.ZERO
-		if dist > keep_far:
+		if not sees_player and dist > 6.0:
+			var ls: Vector3 = b["last_seen"]
+			move_dir = ls - node.global_position
+			move_dir.y = 0.0
+			if move_dir.length() > 0.2:
+				move_dir = move_dir.normalized()
+			else:
+				move_dir = Vector3.ZERO
+		elif dist > keep_far:
 			move_dir = to.normalized()
 		elif dist < keep_near:
 			move_dir = -to.normalized()
@@ -4774,6 +4837,10 @@ func _update_bots(delta: float) -> void:
 		if move_dir != Vector3.ZERO:
 			move_dir = _bot_avoid(node, move_dir, to.normalized())
 		node.velocity = Vector3(move_dir.x * spd, node.velocity.y, move_dir.z * spd)
+		if node.is_on_floor() and move_dir.length() > 0.1:
+			var jq := PhysicsRayQueryParameters3D.create(node.global_position + Vector3(0, 0.6, 0), node.global_position + Vector3(0, 0.6, 0) + move_dir * 1.3, 1, [node.get_rid()])
+			if not get_world_3d().direct_space_state.intersect_ray(jq).is_empty():
+				node.velocity.y = 7.0
 		if not node.is_on_floor():
 			node.velocity.y -= 20.0 * delta
 		node.move_and_slide()
@@ -5535,6 +5602,9 @@ func start_game(split_mode := false) -> void:
 		_show_hint("войди в аккаунт — прогресс не сохранится")
 	state["kills"] = 0
 	state["deaths"] = 0
+	shots_fired = 0
+	hits_landed = 0
+	damage_dealt = 0.0
 	var _mi := menu_mode.get_selected_id()
 	state["game_mode"] = "free" if _mi == 1 else ("buy" if _mi == 2 else "dm")
 	state["duel"] = _mi == 3
@@ -7696,6 +7766,9 @@ func _start_custom_map(key: String) -> void:
 	state["console"] = false
 	state["kills"] = 0
 	state["deaths"] = 0
+	shots_fired = 0
+	hits_landed = 0
+	damage_dealt = 0.0
 	var _mi := menu_mode.get_selected_id()
 	state["game_mode"] = "free" if _mi == 1 else ("buy" if _mi == 2 else "dm")
 	state["duel"] = _mi == 3
@@ -7991,6 +8064,11 @@ func _refresh_store() -> void:
 		b.pressed.connect(func(): _buy_skin(sid))
 		row.add_child(b)
 		vb.add_child(row)
+	var bbox := Button.new()
+	bbox.text = "ОТКРЫТЬ ЯЩИК (100 МОНЕТ)"
+	bbox.custom_minimum_size = Vector2(300, 32)
+	bbox.pressed.connect(_open_lootbox)
+	vb.add_child(bbox)
 
 
 func _build_store_panel() -> void:
@@ -8047,6 +8125,73 @@ func _records_open() -> void:
 		var done := ach_unlocked.has(str(a["id"]))
 		var t := ("[x] " if done else "[ ] ") + str(a["name"]) + " — " + str(a["desc"]) + " (+%d)" % int(a["xp"])
 		vb.add_child(_hud_label(t, 13, Color("8ff2a4") if done else Color("7f8b91")))
+	vb.add_child(HSeparator.new())
+	var bp := Button.new()
+	bp.text = "ПРЕСТИЖ (с 20 уровня сезона)"
+	bp.custom_minimum_size = Vector2(320, 32)
+	bp.pressed.connect(_do_prestige)
+	vb.add_child(bp)
+	var bt := Button.new()
+	bt.text = "ОБМЕН СКИНОВ С ДРУГОМ"
+	bt.custom_minimum_size = Vector2(320, 32)
+	bt.pressed.connect(_trade_offer)
+	vb.add_child(bt)
+
+
+func _open_lootbox() -> void:
+	var cost := 100
+	if int(state.get("coins", 0)) < cost:
+		_show_hint("нужно %d монет (есть %d)" % [cost, int(state.get("coins", 0))])
+		return
+	var pool: Array = []
+	for id in SKINS.keys():
+		if int(SKINS[id]["price"]) > 0 and not _has_skin(str(id)):
+			pool.append(str(id))
+	state["coins"] = int(state.get("coins", 0)) - cost
+	if pool.is_empty():
+		state["coins"] = int(state.get("coins", 0)) + 50
+		_show_hint("все скины уже есть — вернул 50 монет")
+		_save_profile()
+		return
+	var pick: String = str(pool[randi() % pool.size()])
+	ach_unlocked.append("skin_" + pick)
+	_save_achievements()
+	_save_profile()
+	_show_hint("из ящика выпал скин: %s" % str(SKINS[pick]["name"]))
+	_refresh_store()
+
+
+func _do_prestige() -> void:
+	var lvl := _season_level()
+	if lvl < 20:
+		_show_hint("престиж доступен с 20 уровня сезона (сейчас %d)" % lvl)
+		return
+	xp = 0
+	xp_frac = 0.0
+	state["prestige"] = int(state.get("prestige", 0)) + 1
+	_update_rank()
+	_save_account()
+	_save_profile()
+	_feed("престиж %d" % int(state["prestige"]))
+
+
+func _trade_offer() -> void:
+	if not acc_logged:
+		_show_hint("обмен доступен после входа в аккаунт")
+		return
+	var list: Array = _friends_load()
+	if list.is_empty():
+		_show_hint("сначала добавь друга")
+		return
+	var parts := str(list[0]).split("|")
+	var to := str(parts[0]) if parts.size() > 0 else ""
+	var cf := ConfigFile.new()
+	cf.load(_friends_path())
+	var offers: Array = cf.get_value("trades", "offers", [])
+	offers.append("%s|%s|%s" % [to, weapon_skin, Time.get_date_string_from_system()])
+	cf.set_value("trades", "offers", offers)
+	cf.save(_friends_path())
+	_show_hint("предложение обмена сохранено (другу: %s)" % to)
 
 
 func _build_records_panel() -> void:
@@ -8264,6 +8409,12 @@ func _daily_open() -> void:
 	for i in range(7):
 		var mark := "[x]" if lvl > i else "[ ]"
 		v.add_child(_hud_label("%s уровень %d — %s" % [mark, i + 1, str(_season_names()[i])], 13, Color("cfe0d4") if lvl > i else Color("7f8b91")))
+	v.add_child(HSeparator.new())
+	v.add_child(_hud_label("испытания недели:", 14, Color("eef3f6")))
+	for w in _weekly_tasks():
+		var wd := weekly_done.has(str(w["id"]))
+		var wl := ("[x] " if wd else "[ ] ") + str(w["name"]) + "  %d/%d" % [mini(int(w["cur"]), int(w["need"])), int(w["need"])] + "  (+%d монет)" % int(w["coins"])
+		v.add_child(_hud_label(wl, 13, Color("8ff2a4") if wd else Color("7f8b91")))
 	add_child(dlg)
 	dlg.popup_centered()
 
@@ -8326,6 +8477,7 @@ func _sb_friend_remove(owner: String, friend: String) -> Dictionary:
 
 
 func _friends_sync() -> void:
+	await _sb_touch()
 	if not acc_logged:
 		friends_list = _friends_load()
 		_refresh_friends()
@@ -8337,11 +8489,71 @@ func _friends_sync() -> void:
 			friends_list = []
 			for row in arr:
 				friends_list.append(str(row.get("friend", "")) + "|" + str(row.get("ip", "127.0.0.1")))
+			await _friends_status_sync()
+			await _invites_check()
 			_refresh_friends()
 			return
 	friends_list = _friends_load()
 	_refresh_friends()
 
+
+func _sb_touch() -> void:
+	if not acc_logged or acc_name == "":
+		return
+	var body := JSON.stringify({"updated": Time.get_datetime_string_from_system(true)})
+	await _sb_call(SB_URL + "/rest/v1/accounts?name=eq." + acc_name, HTTPClient.METHOD_PATCH, body)
+
+
+func _friends_status_sync() -> void:
+	if friends_list.is_empty():
+		return
+	var names := ""
+	for item in friends_list:
+		var parts := str(item).split("|")
+		if parts.size() >= 1:
+			names += str(parts[0]) + ","
+	if names == "":
+		return
+	names = names.substr(0, names.length() - 1)
+	var q := SB_URL + "/rest/v1/accounts?select=name,updated&name=in.(" + names + ")"
+	var res := await _sb_call(q, HTTPClient.METHOD_GET)
+	if not res["ok"]:
+		return
+	var arr = JSON.parse_string(str(res["body"]))
+	if arr is Array:
+		friends_status = {}
+		for row in arr:
+			friends_status[str(row.get("name", ""))] = str(row.get("updated", ""))
+
+
+func _invites_check() -> void:
+	if not acc_logged:
+		return
+	var q := SB_URL + "/rest/v1/invites?select=owner,ip&target=eq." + acc_name + "&order=created_at.desc&limit=1"
+	var res := await _sb_call(q, HTTPClient.METHOD_GET)
+	if not res["ok"]:
+		return
+	var arr = JSON.parse_string(str(res["body"]))
+	if arr is Array and not arr.is_empty():
+		var row: Dictionary = arr[0]
+		_show_hint("приглашение от %s  ·  ip %s" % [str(row.get("owner", "")), str(row.get("ip", ""))])
+
+
+func _invite(friend: String) -> void:
+	if not acc_logged:
+		_show_hint("войди в аккаунт")
+		return
+	var ip := "127.0.0.1"
+	for item in _friends_load():
+		var parts := str(item).split("|")
+		if parts.size() >= 2 and str(parts[0]) == friend:
+			ip = str(parts[1])
+	var body := JSON.stringify({"owner": acc_name, "target": friend, "ip": ip})
+	var res := await _sb_call(SB_URL + "/rest/v1/invites", HTTPClient.METHOD_POST, body)
+	if res["ok"]:
+		_show_hint("приглашение отправлено: %s" % friend)
+	else:
+		_show_hint("сервер: %s" % str(res["body"]).substr(0, 60))
 
 func _friends_add() -> void:
 	if fr_name_input == null or fr_ip_input == null:
@@ -8420,26 +8632,32 @@ func _refresh_friends() -> void:
 			continue
 		var nm := str(parts[0])
 		var ip := str(parts[1])
+		var st := ""
+		if friends_status.has(nm):
+			var upd := str(friends_status[nm])
+			if upd != "" and upd.substr(0, 10) >= Time.get_date_string_from_system():
+				st = " · в игре"
+			elif upd.length() >= 10:
+				st = " · был " + upd.substr(5, 5)
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 8)
-		row.add_child(_hud_label(nm + "  ·  " + ip, 13, Color("cfe0d4")))
+		row.add_child(_hud_label(nm + "  ·  " + ip + st, 13, Color("cfe0d4")))
 		var bj := Button.new()
 		bj.text = "ИГРАТЬ"
-		bj.custom_minimum_size = Vector2(110, 28)
+		bj.custom_minimum_size = Vector2(100, 28)
 		bj.pressed.connect(func(): _friends_join(ip))
 		row.add_child(bj)
+		var bi := Button.new()
+		bi.text = "ПОЗВАТЬ"
+		bi.custom_minimum_size = Vector2(100, 28)
+		bi.pressed.connect(func(): _invite(nm))
+		row.add_child(bi)
 		var bd := Button.new()
 		bd.text = "УДАЛИТЬ"
-		bd.custom_minimum_size = Vector2(110, 28)
+		bd.custom_minimum_size = Vector2(100, 28)
 		bd.pressed.connect(func(): _friends_remove(nm))
 		row.add_child(bd)
 		friends_box.add_child(row)
-
-
-var mines: Array = []
-var smoke_zones: Array = []
-var fire_zones: Array = []
-
 
 func toggle_shield() -> void:
 	state["shield"] = not bool(state.get("shield", false))
@@ -8552,3 +8770,129 @@ func _in_smoke(pos: Vector3) -> bool:
 		if pos.distance_to(z["pos"]) < 6.0:
 			return true
 	return false
+
+
+var weekly_kills := 0
+var weekly_wins := 0
+var weekly_matches := 0
+var weekly_done: Array = []
+var weekly_week := ""
+var friends_status: Dictionary = {}
+var chat_box: LineEdit
+
+
+func _weekly_path() -> String:
+	return "user://weekly.cfg"
+
+
+func _week_tag() -> String:
+	var d := Time.get_datetime_dict_from_system()
+	var day := int(d["day"])
+	var month := int(d["month"])
+	var year := int(d["year"])
+	var jan1 := Time.get_datetime_dict_from_datetime_string("%04d-01-01T00:00:00" % year, true)
+	return "%04d-W%02d" % [year, int((day + (month - 1) * 30) / 7.0) + 1]
+
+
+func _weekly_load() -> void:
+	var cf := ConfigFile.new()
+	if cf.load(_weekly_path()) != OK:
+		return
+	weekly_week = str(cf.get_value("weekly", "week", ""))
+	weekly_kills = int(cf.get_value("weekly", "kills", 0))
+	weekly_wins = int(cf.get_value("weekly", "wins", 0))
+	weekly_matches = int(cf.get_value("weekly", "matches", 0))
+	weekly_done = cf.get_value("weekly", "done", [])
+	if weekly_week != _week_tag():
+		weekly_week = _week_tag()
+		weekly_kills = 0
+		weekly_wins = 0
+		weekly_matches = 0
+		weekly_done = []
+		_weekly_save()
+
+
+func _weekly_save() -> void:
+	var cf := ConfigFile.new()
+	cf.set_value("weekly", "week", weekly_week)
+	cf.set_value("weekly", "kills", weekly_kills)
+	cf.set_value("weekly", "wins", weekly_wins)
+	cf.set_value("weekly", "matches", weekly_matches)
+	cf.set_value("weekly", "done", weekly_done)
+	cf.save(_weekly_path())
+
+
+func _weekly_tasks() -> Array:
+	return [
+		{"id": "w_kills", "name": "неделя: фраги", "need": 150, "cur": weekly_kills, "coins": 150},
+		{"id": "w_wins", "name": "неделя: победы", "need": 10, "cur": weekly_wins, "coins": 200},
+		{"id": "w_matches", "name": "неделя: матчи", "need": 20, "cur": weekly_matches, "coins": 100},
+	]
+
+
+func _weekly_check() -> void:
+	var gained: int = 0
+	for t in _weekly_tasks():
+		var id := str(t["id"])
+		if weekly_done.has(id):
+			continue
+		if int(t["cur"]) >= int(t["need"]):
+			weekly_done.append(id)
+			gained += int(t["coins"])
+			_feed("недельный квест: %s (+%d монет)" % [str(t["name"]), int(t["coins"])])
+	if gained > 0:
+		state["coins"] = int(state.get("coins", 0)) + gained
+		_play_sfx("win")
+	_weekly_save()
+
+
+func _open_chat() -> void:
+	if chat_box == null:
+		chat_box = LineEdit.new()
+		chat_box.placeholder_text = "чат: сообщение + Enter"
+		chat_box.custom_minimum_size = Vector2(420, 30)
+		chat_box.position = Vector2(430, 660)
+		chat_box.visible = false
+		hud.add_child(chat_box)
+		chat_box.text_submitted.connect(_chat_send)
+	chat_box.visible = true
+	chat_box.text = ""
+	chat_box.grab_focus()
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+
+func _chat_send(text: String) -> void:
+	var txt := text.strip_edges().substr(0, 120)
+	if chat_box != null:
+		chat_box.visible = false
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	if txt == "":
+		return
+	if net_mode != "off" and multiplayer.multiplayer_peer != null:
+		net_chat.rpc(my_nick, txt)
+	_feed("[чат] %s: %s" % [my_nick, txt])
+
+
+@rpc("any_peer", "reliable")
+func net_chat(nick: String, txt: String) -> void:
+	_feed("[чат] %s: %s" % [str(nick), str(txt)])
+
+func _sb_maps_list() -> Dictionary:
+	return await _sb_call(SB_URL + "/rest/v1/maps?select=name,author&order=created_at.desc&limit=50", HTTPClient.METHOD_GET)
+
+
+func _sb_map_publish(map_name: String) -> Dictionary:
+	var path := "user://maps/" + map_name + ".txt"
+	if not FileAccess.file_exists(path):
+		_show_hint("нет карты: " + path)
+		return {"ok": false}
+	var f := FileAccess.open(path, FileAccess.READ)
+	var data := f.get_as_text()
+	f.close()
+	var body := JSON.stringify({"name": map_name, "author": my_nick, "data": data})
+	var res := await _sb_call(SB_URL + "/rest/v1/maps", HTTPClient.METHOD_POST, body)
+	if res["ok"]:
+		_show_hint("карта опубликована: " + map_name)
+	else:
+		_show_hint("сервер: %s" % str(res["body"]).substr(0, 60))
+	return res
