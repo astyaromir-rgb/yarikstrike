@@ -1793,6 +1793,8 @@ func _build_menu() -> void:
 	nav.add_theme_constant_override("separation", 6)
 	menu.add_child(nav)
 	nav.add_child(_cs_section("ГЛАВНОЕ МЕНЮ"))
+	var lbl_play := _hud_label("ИГРА", 11, Color("6f7b81"))
+	nav.add_child(lbl_play)
 	var b1 := Button.new()
 	b1.text = "ИГРАТЬ"
 	b1.custom_minimum_size = Vector2(0, 46)
@@ -1811,6 +1813,16 @@ func _build_menu() -> void:
 	bws.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	bws.pressed.connect(func(): _ws_open())
 	nav.add_child(bws)
+	var lbl_cat := _hud_label("КАТАЛОГ", 11, Color("6f7b81"))
+	nav.add_child(lbl_cat)
+	var bcat := Button.new()
+	bcat.text = _t("КАТАЛОГ КАРТ", "MAP CATALOG")
+	bcat.custom_minimum_size = Vector2(0, 46)
+	bcat.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	bcat.pressed.connect(func(): _maps_catalog_open())
+	nav.add_child(bcat)
+	var lbl_prog := _hud_label("ПРОГРЕСС", 11, Color("6f7b81"))
+	nav.add_child(lbl_prog)
 	var bprofile := Button.new()
 	bprofile.text = _t("ПРОФИЛЬ", "PROFILE")
 	bprofile.custom_minimum_size = Vector2(0, 46)
@@ -1835,22 +1847,24 @@ func _build_menu() -> void:
 	btutor.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	btutor.pressed.connect(func(): _tutorial_open())
 	nav.add_child(btutor)
+	var lbl_set := _hud_label("НАСТРОЙКИ", 11, Color("6f7b81"))
+	nav.add_child(lbl_set)
 	var bcmd := Button.new()
 	bcmd.text = _t("КОМАНДЫ / НАСТРОЙКИ", "COMMANDS / SETTINGS")
 	bcmd.custom_minimum_size = Vector2(0, 46)
 	bcmd.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	bcmd.pressed.connect(func(): _toggle_cmd_editor(true))
 	nav.add_child(bcmd)
-	var bquit := Button.new()
-	bquit.text = "ВЫХОД"
-	bquit.custom_minimum_size = Vector2(0, 46)
-	bquit.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	var bacc := Button.new()
 	bacc.text = "АККАУНТ"
 	bacc.custom_minimum_size = Vector2(0, 46)
 	bacc.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	bacc.pressed.connect(func(): _accounts_open())
 	nav.add_child(bacc)
+	var bquit := Button.new()
+	bquit.text = "ВЫХОД"
+	bquit.custom_minimum_size = Vector2(0, 46)
+	bquit.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	bquit.pressed.connect(func(): _save_account(); get_tree().quit())
 	nav.add_child(bquit)
 
@@ -2008,11 +2022,6 @@ func _build_menu() -> void:
 	menu_map.custom_minimum_size = Vector2(300, 30)
 	rowmap.add_child(menu_map)
 	vb.add_child(rowmap)
-	var bcat := Button.new()
-	bcat.text = _t("КАТАЛОГ КАРТ (SUPABASE)", "MAP CATALOG (SUPABASE)")
-	bcat.custom_minimum_size = Vector2(300, 32)
-	bcat.pressed.connect(_maps_catalog_open)
-	vb.add_child(bcat)
 
 	var rowbots := _cs_row("Ботов")
 	sp_bots = SpinBox.new()
@@ -7546,6 +7555,12 @@ func _build_workshop() -> void:
 	openMods.size = Vector2(140, 40)
 	openMods.pressed.connect(func(): OS.shell_open(ProjectSettings.globalize_path(_user_dir("mods"))))
 	workshop.add_child(openMods)
+	var bpub := Button.new()
+	bpub.text = _t("В КАТАЛОГ", "TO CATALOG")
+	bpub.position = Vector2(924, 376)
+	bpub.size = Vector2(140, 40)
+	bpub.pressed.connect(_ws_publish_selected)
+	workshop.add_child(bpub)
 	var close := Button.new()
 	close.text = _t("НАЗАД", "BACK")
 	close.position = Vector2(1088, 376)
@@ -8895,6 +8910,23 @@ func _sb_maps_list() -> Dictionary:
 	return await _sb_call(SB_URL + "/rest/v1/maps?select=name,author&order=created_at.desc&limit=50", HTTPClient.METHOD_GET)
 
 
+func _ws_publish_selected() -> void:
+	var sel := ws_maps.get_selected_items()
+	if sel.is_empty():
+		ws_status.text = _t("сначала выбери карту", "select a map first")
+		return
+	var nm := str(ws_maps.get_item_text(sel[0]))
+	if nm == "":
+		ws_status.text = _t("сначала выбери карту", "select a map first")
+		return
+	ws_status.text = _t("отправляю в каталог: ", "uploading to catalog: ") + nm
+	var res: Dictionary = await _sb_map_publish(nm)
+	if res is Dictionary and res.get("ok", false):
+		ws_status.text = _t("карта в каталоге: ", "map is in catalog: ") + nm
+	else:
+		ws_status.text = _t("не удалось отправить", "upload failed")
+
+
 func _sb_map_publish(map_name: String) -> Dictionary:
 	var path := "user://maps/" + map_name + ".txt"
 	if not FileAccess.file_exists(path):
@@ -8924,11 +8956,12 @@ func _on_lang(on: bool) -> void:
 
 func _maps_catalog_open() -> void:
 	var dlg := AcceptDialog.new()
-	dlg.title = _t("каталог карт (supabase)", "map catalog (supabase)")
+	dlg.title = _t("каталог карт", "map catalog")
 	dlg.size = Vector2i(560, 460)
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 6)
 	dlg.add_child(v)
+	v.add_child(_hud_label(_t("своя карта: мастерская → выбери карту → В КАТАЛОГ", "your map: workshop → pick a map → TO CATALOG"), 11, Color("7f8b91")))
 	var res := await _sb_maps_list()
 	if not res["ok"]:
 		v.add_child(_hud_label(_t("сервер недоступен", "server unavailable"), 13, Color("ff7a6e")))
