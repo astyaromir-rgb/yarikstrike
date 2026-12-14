@@ -16,7 +16,7 @@ var state := {
 	"mode": "menu", "paused": false, "console": false,
 	"kills": 0, "deaths": 0, "god": false, "noclip": false,
 	"bhop": false, "ultrabhop": false, "inf_ammo": true, "fps_cap": 120, "show_fps": false, "show_speedo": false, "bhop_ramp": 0.0, "bhop_time": 0.0, "bhop_step": 0,
-	"game_mode": "dm", "map": "dust", "sens": 1.0, "quality": "normal",
+	"game_mode": "dm", "map": "dust", "sens": 1.0, "quality": "normal", "lang": "ru",
 	"shield": false, "laser": false, "suppressor": false, "medkits": 2, "coins": 0,
 	"bot_count": 5, "difficulty": "normal", "match_kills": 5, "round_limit": 115, "start_money": 800,
 	"fov": 75.0, "gravity": 22.0, "timescale": 1.0, "hint": "",
@@ -1806,37 +1806,37 @@ func _build_menu() -> void:
 	bsplit.pressed.connect(func(): start_game(true))
 	nav.add_child(bsplit)
 	var bws := Button.new()
-	bws.text = "МАСТЕРСКАЯ"
+	bws.text = _t("МАСТЕРСКАЯ", "WORKSHOP")
 	bws.custom_minimum_size = Vector2(0, 46)
 	bws.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	bws.pressed.connect(func(): _ws_open())
 	nav.add_child(bws)
 	var bprofile := Button.new()
-	bprofile.text = "ПРОФИЛЬ"
+	bprofile.text = _t("ПРОФИЛЬ", "PROFILE")
 	bprofile.custom_minimum_size = Vector2(0, 46)
 	bprofile.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	bprofile.pressed.connect(func(): _records_open())
 	nav.add_child(bprofile)
 	var bdaily := Button.new()
-	bdaily.text = "ИСПЫТАНИЯ И СЕЗОН"
+	bdaily.text = _t("ИСПЫТАНИЯ И СЕЗОН", "QUESTS & SEASON")
 	bdaily.custom_minimum_size = Vector2(0, 46)
 	bdaily.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	bdaily.pressed.connect(func(): _daily_open())
 	nav.add_child(bdaily)
 	var bstore := Button.new()
-	bstore.text = "МАГАЗИН"
+	bstore.text = _t("МАГАЗИН", "STORE")
 	bstore.custom_minimum_size = Vector2(0, 46)
 	bstore.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	bstore.pressed.connect(func(): _store_open())
 	nav.add_child(bstore)
 	var btutor := Button.new()
-	btutor.text = "ОБУЧЕНИЕ"
+	btutor.text = _t("ОБУЧЕНИЕ", "TUTORIAL")
 	btutor.custom_minimum_size = Vector2(0, 46)
 	btutor.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	btutor.pressed.connect(func(): _tutorial_open())
 	nav.add_child(btutor)
 	var bcmd := Button.new()
-	bcmd.text = "КОМАНДЫ / НАСТРОЙКИ"
+	bcmd.text = _t("КОМАНДЫ / НАСТРОЙКИ", "COMMANDS / SETTINGS")
 	bcmd.custom_minimum_size = Vector2(0, 46)
 	bcmd.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	bcmd.pressed.connect(func(): _toggle_cmd_editor(true))
@@ -1890,10 +1890,17 @@ func _build_menu() -> void:
 	nick_lbl.text = my_nick
 	rownick.add_child(nick_lbl)
 	var baccm := Button.new()
-	baccm.text = "СМЕНИТЬ / ВОЙТИ"
+	baccm.text = _t("СМЕНИТЬ / ВОЙТИ", "SWITCH / LOGIN")
 	baccm.custom_minimum_size = Vector2(190, 30)
 	baccm.pressed.connect(func(): _accounts_open())
 	rownick.add_child(baccm)
+	var rowlang := _cs_row("Язык / Language")
+	var cf_en := CheckBox.new()
+	cf_en.text = "English"
+	cf_en.button_pressed = str(state.get("lang", "ru")) == "en"
+	cf_en.toggled.connect(_on_lang)
+	rowlang.add_child(cf_en)
+	vb.add_child(rowlang)
 	vb.add_child(rownick)
 
 	vb.add_child(_cs_section("СЕТЬ · LAN 4242"))
@@ -2001,6 +2008,11 @@ func _build_menu() -> void:
 	menu_map.custom_minimum_size = Vector2(300, 30)
 	rowmap.add_child(menu_map)
 	vb.add_child(rowmap)
+	var bcat := Button.new()
+	bcat.text = _t("КАТАЛОГ КАРТ (SUPABASE)", "MAP CATALOG (SUPABASE)")
+	bcat.custom_minimum_size = Vector2(300, 32)
+	bcat.pressed.connect(_maps_catalog_open)
+	vb.add_child(bcat)
 
 	var rowbots := _cs_row("Ботов")
 	sp_bots = SpinBox.new()
@@ -2168,7 +2180,7 @@ func _build_pause() -> void:
 	lv.custom_minimum_size = Vector2(250, 0)
 	lv.add_theme_constant_override("separation", 6)
 	left.add_child(lv)
-	var ttl := _hud_label("ПАУЗА", 26, Color("eef3f6"))
+	var ttl := _hud_label(_t("ПАУЗА", "PAUSED"), 26, Color("eef3f6"))
 	ttl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	ttl.custom_minimum_size = Vector2(0, 40)
 	lv.add_child(ttl)
@@ -2513,7 +2525,7 @@ func _build_accounts() -> void:
 	acc_list.add_theme_constant_override("separation", 4)
 	scroll.add_child(acc_list)
 	var bback := Button.new()
-	bback.text = "НАЗАД"
+	bback.text = _t("НАЗАД", "BACK")
 	bback.custom_minimum_size = Vector2(140, 32)
 	bback.pressed.connect(func(): _accounts_close())
 	vb.add_child(bback)
@@ -2967,6 +2979,7 @@ func _load_profile() -> void:
 		state["show_fps"] = bool(cf.get_value("profile", "show_fps", false))
 		state["show_speedo"] = bool(cf.get_value("profile", "show_speedo", false))
 		state["coins"] = int(cf.get_value("profile", "coins", 0))
+		state["lang"] = str(cf.get_value("profile", "lang", "ru"))
 		cross_scale = float(cf.get_value("profile", "cross_scale", 1.0))
 		ui_scale = float(cf.get_value("profile", "ui_scale", 1.0))
 		state["bot_count"] = int(cf.get_value("match", "bot_count", 5))
@@ -3015,6 +3028,7 @@ func _save_profile() -> void:
 	cf.set_value("profile", "show_fps", bool(state.get("show_fps", false)))
 	cf.set_value("profile", "show_speedo", bool(state.get("show_speedo", false)))
 	cf.set_value("profile", "coins", int(state.get("coins", 0)))
+	cf.set_value("profile", "lang", str(state.get("lang", "ru")))
 	cf.set_value("profile", "cross_scale", cross_scale)
 	cf.set_value("profile", "ui_scale", ui_scale)
 	cf.set_value("match", "bot_count", int(state.get("bot_count", 5)))
@@ -4234,11 +4248,11 @@ func _update_hud(delta: float) -> void:
 		var _team_tag := "T" if str(state["team"]) == "t" else "CT"
 		lbl_map.text = str(state["map"]).to_upper() + "  ·  " + _team_tag + "  ·  " + _mode_name + (("  ·  РАУНД %d/8 %d:%d" % [int(state.get("round", 1)), int(state.get("round_wins", 0)), int(state.get("round_losses", 0))]) if state["game_mode"] == "buy" or bool(state.get("duel", false)) else "")
 	if net_mode != "off":
-		lbl_kills.text = "ФРАГИ %d" % scores.get(my_id, 0)
+		lbl_kills.text = _t("ФРАГИ %d", "FRAGS %d") % scores.get(my_id, 0)
 	elif state["game_mode"] == "dm" or state["game_mode"] == "buy":
-		lbl_kills.text = "ФРАГИ %d / %d" % [state["kills"], int(state.get("match_kills", 5))]
+		lbl_kills.text = _t("ФРАГИ %d / %d", "FRAGS %d / %d") % [state["kills"], int(state.get("match_kills", 5))]
 	else:
-		lbl_kills.text = "ФРАГИ %d" % state["kills"]
+		lbl_kills.text = _t("ФРАГИ %d", "FRAGS %d") % state["kills"]
 	lbl_fps.text = "%d FPS" % Engine.get_frames_per_second() if state["show_fps"] else ""
 	if state["show_speedo"]:
 		var hs := Vector2(player.velocity.x, player.velocity.z).length()
@@ -4252,7 +4266,7 @@ func _update_hud(delta: float) -> void:
 	elif bomb != null:
 		hint = "C4: %.1f c" % float(bomb["t"])
 	if state["game_mode"] == "buy" and not state["buy_open"] and bomb == null:
-		hint = "B — закупка · $%d · раунд %d/8  %d:%d" % [state["money"], int(state.get("round",1)), int(state.get("round_wins",0)), int(state.get("round_losses",0))]
+		hint = _t("B — закупка · $%d · раунд %d/8  %d:%d", "B — buy · $%d · round %d/8  %d:%d") % [state["money"], int(state.get("round",1)), int(state.get("round_wins",0)), int(state.get("round_losses",0))]
 	if carried != null:
 		hint = "ЛКМ — бросить · E — отпустить"
 	elif weapon == "knife":
@@ -4576,13 +4590,13 @@ func _build_result_screen() -> void:
 	result_stats.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	panel.add_child(result_stats)
 	var again := Button.new()
-	again.text = "ИГРАТЬ СНОВА"
+	again.text = _t("ИГРАТЬ СНОВА", "PLAY AGAIN")
 	again.position = Vector2(60, 480)
 	again.size = Vector2(440, 44)
 	again.pressed.connect(func(): _result_again())
 	panel.add_child(again)
 	var tomenu := Button.new()
-	tomenu.text = "В ГЛАВНОЕ МЕНЮ"
+	tomenu.text = _t("В ГЛАВНОЕ МЕНЮ", "MAIN MENU")
 	tomenu.position = Vector2(60, 532)
 	tomenu.size = Vector2(440, 36)
 	tomenu.pressed.connect(func(): _result_close(); _show_menu())
@@ -4613,7 +4627,7 @@ func _build_scoreboard() -> void:
 
 
 func _scoreboard_text() -> String:
-	var lines: Array = ["ИМЯ          ФРАГИ   СМЕРТИ", ""]
+	var lines: Array = [_t("ИМЯ          ФРАГИ   СМЕРТИ", "NAME         FRAGS   DEATHS"), ""]
 	lines.append("%-12s %5d %8d" % [my_nick.substr(0, 12), int(state["kills"]), int(state["deaths"])])
 	for b in bots:
 		if b.get("dead", false):
@@ -4693,13 +4707,13 @@ func _match_end(won: bool, draw := false) -> void:
 	var deaths := int(state["deaths"])
 	var kd: float = float(kills) / float(max(1, deaths))
 	if draw:
-		result_title.text = "НИЧЬЯ"
+		result_title.text = _t("НИЧЬЯ", "DRAW")
 		result_title.add_theme_color_override("font_color", Color("e0c46a"))
 	elif won:
-		result_title.text = "ПОБЕДА"
+		result_title.text = _t("ПОБЕДА", "VICTORY")
 		result_title.add_theme_color_override("font_color", Color("8ff2a4"))
 	else:
-		result_title.text = "ПОРАЖЕНИЕ"
+		result_title.text = _t("ПОРАЖЕНИЕ", "DEFEAT")
 		result_title.add_theme_color_override("font_color", Color("ff6a56"))
 	var round_info := ""
 	if state["game_mode"] == "buy" or bool(state.get("duel", false)):
@@ -4707,7 +4721,7 @@ func _match_end(won: bool, draw := false) -> void:
 	var hist := _match_history_text()
 	var coins_gain := 5 + kills
 	state["coins"] = int(state.get("coins", 0)) + coins_gain
-	result_stats.text = "фраги: %d\nсмерти: %d\nK/D: %.2f\nточность: %.0f%%   урон: %.0f\nкарта: %s%s\nмонеты: +%d (всего %d)\n\nпрошлые матчи:\n%s" % [kills, deaths, kd, (100.0 * float(hits_landed) / float(shots_fired)) if shots_fired > 0 else 0.0, damage_dealt, str(state["map"]).to_upper(), round_info, coins_gain, int(state["coins"]), hist]
+	result_stats.text = _t("фраги: %d\nсмерти: %d\nK/D: %.2f\nточность: %.0f%%   урон: %.0f\nкарта: %s%s\nмонеты: +%d (всего %d)\n\nпрошлые матчи:\n%s", "frags: %d\ndeaths: %d\nK/D: %.2f\naccuracy: %.0f%%   damage: %.0f\nmap: %s%s\ncoins: +%d (total %d)\n\nrecent matches:\n%s") % [kills, deaths, kd, (100.0 * float(hits_landed) / float(shots_fired)) if shots_fired > 0 else 0.0, damage_dealt, str(state["map"]).to_upper(), round_info, coins_gain, int(state["coins"]), hist]
 	_save_match_result(won and not draw, kills, deaths, int(state["round_wins"]), int(state["round_losses"]))
 	total_matches += 1
 	if won and not draw:
@@ -4767,7 +4781,7 @@ func _update_death_screen() -> void:
 		respawn_big.visible = not alive and left > 0 and left <= 3
 		respawn_big.text = str(left)
 	if death_label:
-		death_label.text = "ВЫ УБИТЫ\nубийца: %s\nвозрождение: %d" % [last_killer.to_upper(), int(max(0, ceil(respawn_t)))]
+		death_label.text = _t("ВЫ УБИТЫ\nубийца: %s\nвозрождение: %d", "YOU DIED\nkiller: %s\nrespawn: %d") % [last_killer.to_upper(), int(max(0, ceil(respawn_t)))]
 
 
 func respawn_player() -> void:
@@ -6431,7 +6445,7 @@ func _build_servers() -> void:
 	brel.pressed.connect(func(): _servers_reload(true))
 	rowbtn.add_child(brel)
 	var bback := Button.new()
-	bback.text = "НАЗАД"
+	bback.text = _t("НАЗАД", "BACK")
 	bback.custom_minimum_size = Vector2(160, 36)
 	bback.pressed.connect(func(): _servers_close())
 	rowbtn.add_child(bback)
@@ -7533,7 +7547,7 @@ func _build_workshop() -> void:
 	openMods.pressed.connect(func(): OS.shell_open(ProjectSettings.globalize_path(_user_dir("mods"))))
 	workshop.add_child(openMods)
 	var close := Button.new()
-	close.text = "НАЗАД"
+	close.text = _t("НАЗАД", "BACK")
 	close.position = Vector2(1088, 376)
 	close.size = Vector2(140, 40)
 	close.pressed.connect(func(): _ws_close())
@@ -8097,7 +8111,7 @@ func _build_store_panel() -> void:
 	vb.add_theme_constant_override("separation", 8)
 	store_panel.add_child(vb)
 	var back := Button.new()
-	back.text = "НАЗАД"
+	back.text = _t("НАЗАД", "BACK")
 	back.position = Vector2(60, 620)
 	back.custom_minimum_size = Vector2(200, 40)
 	back.pressed.connect(_store_close)
@@ -8217,7 +8231,7 @@ func _build_records_panel() -> void:
 	vb.add_theme_constant_override("separation", 6)
 	scroll.add_child(vb)
 	var back := Button.new()
-	back.text = "НАЗАД"
+	back.text = _t("НАЗАД", "BACK")
 	back.position = Vector2(60, 620)
 	back.custom_minimum_size = Vector2(200, 40)
 	back.pressed.connect(func(): rec_panel.visible = false)
@@ -8896,3 +8910,73 @@ func _sb_map_publish(map_name: String) -> Dictionary:
 	else:
 		_show_hint("сервер: %s" % str(res["body"]).substr(0, 60))
 	return res
+
+
+func _t(ru: String, en: String) -> String:
+	return en if str(state.get("lang", "ru")) == "en" else ru
+
+
+func _on_lang(on: bool) -> void:
+	state["lang"] = "en" if on else "ru"
+	_save_profile()
+	_show_hint(_t("язык: русский (перезапуск применит меню)", "language: english (restart applies menu)"))
+
+
+func _maps_catalog_open() -> void:
+	var dlg := AcceptDialog.new()
+	dlg.title = _t("каталог карт (supabase)", "map catalog (supabase)")
+	dlg.size = Vector2i(560, 460)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 6)
+	dlg.add_child(v)
+	var res := await _sb_maps_list()
+	if not res["ok"]:
+		v.add_child(_hud_label(_t("сервер недоступен", "server unavailable"), 13, Color("ff7a6e")))
+	else:
+		var arr = JSON.parse_string(str(res["body"]))
+		var shown := 0
+		if arr is Array:
+			for row in arr:
+				var nm := str(row.get("name", ""))
+				var au := str(row.get("author", ""))
+				if nm == "":
+					continue
+				var hr := HBoxContainer.new()
+				hr.add_theme_constant_override("separation", 8)
+				hr.add_child(_hud_label(nm + "  ·  " + au, 13, Color("cfe0d4")))
+				var bd := Button.new()
+				bd.text = _t("СКАЧАТЬ", "DOWNLOAD")
+				bd.custom_minimum_size = Vector2(140, 28)
+				var nm2 := nm
+				bd.pressed.connect(func(): _sb_map_download(nm2))
+				hr.add_child(bd)
+				v.add_child(hr)
+				shown += 1
+		if shown == 0:
+			v.add_child(_hud_label(_t("каталог пуст", "catalog is empty"), 13, Color("7f8b91")))
+	add_child(dlg)
+	dlg.popup_centered()
+
+
+func _sb_map_download(map_name: String) -> void:
+	var q := SB_URL + "/rest/v1/maps?name=eq." + map_name + "&select=data&limit=1"
+	var res := await _sb_call(q, HTTPClient.METHOD_GET)
+	if not res["ok"]:
+		_show_hint(_t("не скачать карту", "cannot download map"))
+		return
+	var arr = JSON.parse_string(str(res["body"]))
+	if not (arr is Array) or arr.is_empty():
+		_show_hint(_t("карта не найдена", "map not found"))
+		return
+	var data := str(arr[0].get("data", ""))
+	if data == "":
+		_show_hint(_t("пустая карта", "empty map"))
+		return
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("user://maps"))
+	var f := FileAccess.open("user://maps/" + map_name + ".txt", FileAccess.WRITE)
+	if f == null:
+		_show_hint(_t("не записать файл", "cannot write file"))
+		return
+	f.store_string(data)
+	f.close()
+	_show_hint(_t("карта скачана: ", "map downloaded: ") + map_name)
