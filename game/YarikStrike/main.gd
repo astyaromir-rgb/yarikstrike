@@ -46,6 +46,7 @@ var net_mode := "off"
 var net_ip_input: LineEdit
 var fr_name_input: LineEdit
 var fr_ip_input: LineEdit
+var friends_list: Array = []
 var friends_box: VBoxContainer
 var servers_panel: Control
 var servers_list: VBoxContainer
@@ -1939,6 +1940,7 @@ func _build_menu() -> void:
 	friends_box.add_theme_constant_override("separation", 4)
 	vb.add_child(friends_box)
 	_refresh_friends()
+	_friends_sync()
 
 	vb.add_child(_cs_section("МАТЧ"))
 	var rowm := _cs_row("Режим")
@@ -2524,6 +2526,7 @@ func _account_do_login() -> void:
 	_save_profile()
 	_feed("вход: %s (облако)" % acc_name)
 	_acc_refresh()
+	_friends_sync()
 
 
 func _account_do_register() -> void:
@@ -8204,6 +8207,39 @@ func _friends_save(list: Array) -> void:
 	cf.save(_friends_path())
 
 
+func _sb_friends_load(owner: String) -> Dictionary:
+	var q := SB_URL + "/rest/v1/friends?owner=eq." + owner + "&select=friend,ip&order=friend"
+	return await _sb_call(q, HTTPClient.METHOD_GET)
+
+
+func _sb_friend_add(owner: String, friend: String, ip: String) -> Dictionary:
+	var row := {"owner": owner, "friend": friend, "ip": ip}
+	return await _sb_call(SB_URL + "/rest/v1/friends", HTTPClient.METHOD_POST, JSON.stringify(row))
+
+
+func _sb_friend_remove(owner: String, friend: String) -> Dictionary:
+	var q := SB_URL + "/rest/v1/friends?owner=eq." + owner + "&friend=eq." + friend
+	return await _sb_call(q, HTTPClient.METHOD_DELETE)
+
+
+func _friends_sync() -> void:
+	if not acc_logged:
+		friends_list = _friends_load()
+		_refresh_friends()
+		return
+	var res := await _sb_friends_load(acc_name)
+	if res["ok"]:
+		var arr = JSON.parse_string(str(res["body"]))
+		if arr is Array:
+			friends_list = []
+			for row in arr:
+				friends_list.append(str(row.get("friend", "")) + "|" + str(row.get("ip", "127.0.0.1")))
+			_refresh_friends()
+			return
+	friends_list = _friends_load()
+	_refresh_friends()
+
+
 func _friends_add() -> void:
 	if fr_name_input == null or fr_ip_input == null:
 		return
@@ -8212,6 +8248,19 @@ func _friends_add() -> void:
 	if nm == "" or ip == "":
 		_show_hint("другу нужны ник и ip")
 		return
+	if acc_logged:
+		var res := await _sb_friend_add(acc_name, nm, ip)
+		if res["ok"]:
+			_show_hint("друг добавлен на сервер: %s" % nm)
+			await _friends_sync()
+			return
+		if int(res["code"]) == 409:
+			_show_hint("такой друг уже есть")
+			return
+		if int(res["code"]) == 404:
+			_show_hint("таблица friends не создана — добавлю локально")
+		else:
+			_show_hint("сервер: %s" % str(res["body"]).substr(0, 60))
 	var list: Array = _friends_load()
 	for item in list:
 		var parts := str(item).split("|")
@@ -8220,11 +8269,16 @@ func _friends_add() -> void:
 			return
 	list.append(nm + "|" + ip)
 	_friends_save(list)
-	_show_hint("друг добавлен: %s" % nm)
+	friends_list = list
+	_show_hint("друг добавлен локально: %s" % nm)
 	_refresh_friends()
 
 
 func _friends_remove(nm: String) -> void:
+	if acc_logged:
+		var res := await _sb_friend_remove(acc_name, nm)
+		if res["ok"]:
+			_show_hint("друг удалён с сервера: %s" % nm)
 	var list: Array = _friends_load()
 	var out: Array = []
 	for item in list:
@@ -8233,7 +8287,11 @@ func _friends_remove(nm: String) -> void:
 			continue
 		out.append(item)
 	_friends_save(out)
-	_refresh_friends()
+	if acc_logged:
+		await _friends_sync()
+	else:
+		friends_list = out
+		_refresh_friends()
 
 
 func _friends_join(ip: String) -> void:
@@ -8247,7 +8305,9 @@ func _refresh_friends() -> void:
 		return
 	for c in friends_box.get_children():
 		c.queue_free()
-	var list: Array = _friends_load()
+	var list: Array = friends_list
+	if list.is_empty():
+		list = _friends_load()
 	if list.is_empty():
 		friends_box.add_child(_hud_label("пока пусто — добавь друга по нику и ip", 12, Color("7f8b91")))
 		return
