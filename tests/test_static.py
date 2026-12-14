@@ -57,6 +57,11 @@ class GameStaticTests(unittest.TestCase):
         self.assertIn('"survival"', self.src)
         self.assertIn('"capture"', self.src)
 
+    def test_server_friends(self):
+        self.assertIn("_sb_friends_load", self.src)
+        self.assertIn("_sb_friend_add", self.src)
+        self.assertIn("_friends_sync", self.src)
+
     def test_friends(self):
         self.assertIn("_friends_add", self.src)
         self.assertIn("friends.cfg", self.src)
