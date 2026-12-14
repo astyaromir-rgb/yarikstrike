@@ -31,7 +31,7 @@ class GameStaticTests(unittest.TestCase):
         self.assertIn("_match_end(fw > fl, fw == fl)", self.src)
 
     def test_draw_title(self):
-        self.assertIn('result_title.text = "НИЧЬЯ"', self.src)
+        self.assertIn("НИЧЬЯ", self.src)
 
     def test_xp_economy(self):
         self.assertIn("xp_frac += 0.5", self.src)
@@ -122,6 +122,10 @@ class GameStaticTests(unittest.TestCase):
         for t in ("invites", "maps", "trades"):
             self.assertIn(t, data)
 
+
+    def test_lang_catalog(self):
+        for key in ("func _t(", "_on_lang", "_maps_catalog_open", "_sb_map_download", "English"):
+            self.assertIn(key, self.src, "нет: " + key)
 
 class EditorTests(unittest.TestCase):
     def test_blender_import_exists(self):
