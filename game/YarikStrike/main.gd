@@ -8076,12 +8076,11 @@ func _refresh_store() -> void:
 		return
 	if store_xp_lbl != null:
 		store_xp_lbl.text = "опыт: %d" % xp
-	for c in store_panel.get_children():
-		if c.has_meta("store_row"):
-			c.queue_free()
 	var vb: VBoxContainer = store_panel.get_node_or_null("rows")
 	if vb == null:
 		return
+	for c in vb.get_children():
+		c.queue_free()
 	for id in SKINS.keys():
 		var row := HBoxContainer.new()
 		row.set_meta("store_row", true)
@@ -8101,7 +8100,10 @@ func _refresh_store() -> void:
 		plbl.custom_minimum_size = Vector2(140, 0)
 		row.add_child(plbl)
 		var b := Button.new()
-		b.text = "КУПИТЬ" if not _has_skin(id) else "НАДЕТЬ"
+		var owned := _has_skin(str(id))
+		var worn := str(weapon_skin) == str(id)
+		b.text = "НАДЕТО" if worn else ("НАДЕТЬ" if owned else "КУПИТЬ")
+		b.disabled = worn
 		b.custom_minimum_size = Vector2(130, 28)
 		var sid: String = str(id)
 		b.pressed.connect(func(): _buy_skin(sid))
