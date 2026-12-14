@@ -1,0 +1,29 @@
+config_version=5
+
+[application]
+
+config/name="Yarik Strike"
+run/main_scene="res://main.tscn"
+config/features=PackedStringArray("4.7", "GL Compatibility")
+config/version="1.8.0"
+config/company="Yarik Projects"
+config/description="Yarik Strike — Yarik Projects"
+
+[display]
+window/vsync/vsync_mode=1
+
+window/size/viewport_width=1280
+window/size/viewport_height=720
+window/stretch/mode="canvas_items"
+
+[rendering]
+antialiasing/quality/msaa_3d=0
+
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+
+[physics]
+
+common/physics_ticks_per_second=60
+
+
