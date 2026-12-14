@@ -104,6 +104,25 @@ class GameStaticTests(unittest.TestCase):
         self.assertTrue(os.path.exists(path))
 
 
+    def test_batch2_features(self):
+        keys = [
+            "last_seen", "jump", "shots_fired", "hits_landed", "damage_dealt",
+            "cross_scale", "ui_scale", "weekly_tasks", "weekly_check",
+            "_do_prestige", "_open_lootbox", "_trade_offer", "_sb_touch",
+            "friends_status", "_invites_check", "_invite", "_open_chat", "net_chat",
+            "_sb_maps_list", "_sb_map_publish",
+        ]
+        for k in keys:
+            self.assertIn(k, self.src, "нет: " + k)
+
+    def test_social_sql(self):
+        path = os.path.join(ROOT, "supabase", "social.sql")
+        self.assertTrue(os.path.exists(path))
+        data = open(path, encoding="utf-8").read()
+        for t in ("invites", "maps", "trades"):
+            self.assertIn(t, data)
+
+
 class EditorTests(unittest.TestCase):
     def test_blender_import_exists(self):
         src = read(EDITOR)
