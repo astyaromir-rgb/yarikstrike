@@ -4831,21 +4831,29 @@ func _update_bots(delta: float) -> void:
 		var to := player.global_position - node.global_position
 		to.y = 0
 		var dist := to.length()
-		if dist > 0.1:
-			node.look_at(node.global_position + to, Vector3.UP)
+		var fwd := -node.global_transform.basis.z
+		fwd.y = 0.0
+		if fwd.length() > 0.01:
+			fwd = fwd.normalized()
+		var to_dir := to.normalized() if dist > 0.01 else fwd
+		var in_view: bool = dist > 0.01 and fwd.dot(to_dir) > 0.34
 		var role := str(node.get_meta("role", "assault"))
 		var keep_far := 26.0 if role == "sniper" else (8.0 if role == "runner" else 18.0)
 		var keep_near := 18.0 if role == "sniper" else (2.0 if role == "runner" else 8.0)
 		var spd := 4.3 if role == "runner" else (2.7 if role == "sniper" else 3.5)
 		var see_q := PhysicsRayQueryParameters3D.create(node.global_position + Vector3(0, 1.4, 0), player.global_position + Vector3(0, 1.2, 0), 0xFFFFFFFF, [node.get_rid()])
 		var see_hit := get_world_3d().direct_space_state.intersect_ray(see_q)
-		var sees_player: bool = (not see_hit.is_empty()) and see_hit["collider"] == player
+		var can_see: bool = (not see_hit.is_empty()) and see_hit["collider"] == player
+		var heard: bool = dist < 3.0 and can_see
+		var sees_player: bool = can_see and (in_view or heard)
 		var was_seen := bool(b.get("seen", false))
 		b["seen"] = sees_player
 		if sees_player and not was_seen:
 			b["react"] = randf_range(0.5, 1.1)
-		if sees_player or not b.has("last_seen"):
+		if sees_player:
 			b["last_seen"] = player.global_position
+		elif not b.has("last_seen"):
+			b["last_seen"] = node.global_position
 		var move_dir := Vector3.ZERO
 		if not sees_player and dist > 6.0:
 			var ls: Vector3 = b["last_seen"]
@@ -4863,6 +4871,15 @@ func _update_bots(delta: float) -> void:
 			move_dir = to.normalized().cross(Vector3.UP).normalized() * (1.0 if int(node.get_instance_id()) % 2 == 0 else -1.0)
 		if move_dir != Vector3.ZERO:
 			move_dir = _bot_avoid(node, move_dir, to.normalized())
+		if sees_player and dist > 0.1:
+			node.look_at(node.global_position + to, Vector3.UP)
+		elif move_dir.length() > 0.1:
+			node.look_at(node.global_position + move_dir, Vector3.UP)
+		elif dist > 0.1 and b.has("last_seen"):
+			var look_dir: Vector3 = Vector3(b["last_seen"]) - node.global_position
+			look_dir.y = 0.0
+			if look_dir.length() > 0.1:
+				node.look_at(node.global_position + look_dir, Vector3.UP)
 		node.velocity = Vector3(move_dir.x * spd, node.velocity.y, move_dir.z * spd)
 		if node.is_on_floor() and move_dir.length() > 0.1:
 			var jq := PhysicsRayQueryParameters3D.create(node.global_position + Vector3(0, 0.6, 0), node.global_position + Vector3(0, 0.6, 0) + move_dir * 1.3, 1, [node.get_rid()])
