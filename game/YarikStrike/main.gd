@@ -1138,7 +1138,7 @@ func _spawn_points(name: String) -> Array:
 		"arena": return [Vector3(-22, 0, 18), Vector3(22, 0, 18), Vector3(-22, 0, -18), Vector3(22, 0, -18), Vector3(0, 0, -24)]
 		"maze": return [Vector3(-20, 0, 26), Vector3(20, 0, 26), Vector3(-20, 0, -26), Vector3(20, 0, -26), Vector3(0, 0, -27)]
 		"nuke": return [Vector3(-20, 0, 18), Vector3(20, 0, 18), Vector3(-20, 0, -26), Vector3(20, 0, -26), Vector3(0, 0, -24)]
-		"mirage": return [Vector3(-22, 0, -22), Vector3(22, 0, 22), Vector3(0, 0, -28), Vector3(-26, 0, 26), Vector3(26, 0, -26)]
+		"mirage": return [Vector3(-22, 0, -22), Vector3(22, 0, 22), Vector3(-12, 0, -24), Vector3(-26, 0, 26), Vector3(26, 0, -26)]
 		"train": return [Vector3(-24, 0, 14), Vector3(18, 0, -18), Vector3(-16, 0, -24), Vector3(20, 0, 16), Vector3(0, 0, -26)]
 		"arena1v1": return [Vector3(-10, 0, 10), Vector3(10, 0, 10), Vector3(-10, 0, -10), Vector3(10, 0, -10), Vector3(0, 0, -11)]
 		"dust_night": return [Vector3(-18, 0, -16), Vector3(22, 0, -2), Vector3(0, 0, -24), Vector3(-20, 0, 12), Vector3(12, 0, -22)]
@@ -4826,6 +4826,10 @@ func _update_bots(delta: float) -> void:
 				b["node"].visible = true
 				var sp = b["spawn"]
 				b["node"].global_position = sp
+				b.erase("last_seen")
+				b["seen"] = false
+				b["react"] = 0.0
+				b["burst"] = 0
 			continue
 		var node: CharacterBody3D = b["node"]
 		var to := player.global_position - node.global_position
