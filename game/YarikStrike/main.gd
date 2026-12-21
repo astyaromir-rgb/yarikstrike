@@ -127,17 +127,17 @@ var bomb_depth := 0
 var explode_depth := 0
 
 var weapons := {
-	"rifle": {"name": "AK-K", "mag": 30, "dmg": 41.0, "rpm": 600.0, "auto": true, "reload": 2.4, "kick": 0.016, "spread": 0.014, "melee": false, "portal": false, "bomb": false},
-	"pistol": {"name": "USP-K", "mag": 12, "dmg": 57.0, "rpm": 380.0, "auto": false, "reload": 1.6, "kick": 0.024, "spread": 0.008, "melee": false, "portal": false, "bomb": false},
-	"knife": {"name": "НОЖ-БАБОЧКА", "mag": 1, "dmg": 70.0, "rpm": 120.0, "auto": false, "reload": 0.0, "kick": 0.01, "spread": 0.0, "melee": true, "portal": false, "bomb": false},
+	"rifle": {"name": "AK-47", "mag": 30, "dmg": 36.0, "rpm": 600.0, "auto": true, "reload": 2.5, "kick": 0.016, "spread": 0.012, "melee": false, "portal": false, "bomb": false},
+	"pistol": {"name": "USP-S", "mag": 12, "dmg": 35.0, "rpm": 400.0, "auto": false, "reload": 2.2, "kick": 0.02, "spread": 0.006, "melee": false, "portal": false, "bomb": false},
+	"knife": {"name": "НОЖ", "mag": 1, "dmg": 65.0, "rpm": 120.0, "auto": false, "reload": 0.0, "kick": 0.01, "spread": 0.0, "melee": true, "portal": false, "bomb": false},
 	"portal": {"name": "ПОРТАЛЬНАЯ ПУШКА", "mag": 1, "dmg": 0.0, "rpm": 120.0, "auto": false, "reload": 0.0, "kick": 0.006, "spread": 0.0, "melee": false, "portal": true, "bomb": false},
 	"bomb": {"name": "C4", "mag": 1, "dmg": 0.0, "rpm": 60.0, "auto": false, "reload": 0.0, "kick": 0.0, "spread": 0.0, "melee": false, "portal": false, "bomb": true},
-	"shotgun": {"name": "ДРОБОВИК", "mag": 7, "dmg": 17.0, "rpm": 80.0, "auto": false, "reload": 3.1, "kick": 0.05, "spread": 0.055, "melee": false, "portal": false, "bomb": false, "pellets": 8},
-	"pp": {"name": "ПП-К", "mag": 35, "dmg": 26.0, "rpm": 900.0, "auto": true, "reload": 1.9, "kick": 0.012, "spread": 0.02, "melee": false, "portal": false, "bomb": false},
-	"revolver": {"name": "РЕВОЛЬВЕР", "mag": 6, "dmg": 80.0, "rpm": 180.0, "auto": false, "reload": 2.6, "kick": 0.06, "spread": 0.004, "melee": false, "portal": false, "bomb": false},
-	"sniper": {"name": "AWM-K", "mag": 5, "dmg": 115.0, "rpm": 45.0, "auto": false, "reload": 3.4, "kick": 0.09, "spread": 0.0015, "melee": false, "portal": false, "bomb": false}
+	"shotgun": {"name": "XM1014", "mag": 8, "dmg": 20.0, "rpm": 200.0, "auto": false, "reload": 2.9, "kick": 0.05, "spread": 0.055, "melee": false, "portal": false, "bomb": false, "pellets": 8},
+	"pp": {"name": "MP9", "mag": 30, "dmg": 26.0, "rpm": 850.0, "auto": true, "reload": 2.1, "kick": 0.012, "spread": 0.02, "melee": false, "portal": false, "bomb": false},
+	"revolver": {"name": "Desert Eagle", "mag": 7, "dmg": 63.0, "rpm": 267.0, "auto": false, "reload": 2.2, "kick": 0.06, "spread": 0.004, "melee": false, "portal": false, "bomb": false},
+	"sniper": {"name": "AWP", "mag": 10, "dmg": 115.0, "rpm": 41.0, "auto": false, "reload": 3.7, "kick": 0.09, "spread": 0.0015, "melee": false, "portal": false, "bomb": false}
 }
-var ammo := {"rifle": 30, "pistol": 12, "shotgun": 7, "sniper": 5, "pp": 35, "revolver": 6}
+var ammo := {"rifle": 30, "pistol": 12, "shotgun": 8, "sniper": 10, "pp": 30, "revolver": 7}
 var weapon := "rifle"
 var shots_fired := 0
 var hits_landed := 0
@@ -5780,12 +5780,6 @@ func _build_menu() -> void:
 	bdaily.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	bdaily.pressed.connect(func(): _daily_open())
 	nav.add_child(bdaily)
-	var bstore := Button.new()
-	bstore.text = _t("МАГАЗИН", "STORE")
-	bstore.custom_minimum_size = Vector2(0, 46)
-	bstore.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	bstore.pressed.connect(func(): _store_open())
-	nav.add_child(bstore)
 	var btutor := Button.new()
 	btutor.text = _t("ОБУЧЕНИЕ", "TUTORIAL")
 	btutor.custom_minimum_size = Vector2(0, 46)
@@ -5813,7 +5807,7 @@ func _build_menu() -> void:
 	bquit.pressed.connect(func(): _save_account(); get_tree().quit())
 	nav.add_child(bquit)
 
-	var navhint := _hud_label("` (Ё) — консоль\nEsc — пауза\n1-5 — оружие (4 портал-ган, 5 C4)\nE — подобрать предмет", 12, Color("6f7b81"))
+	var navhint := _hud_label("` (Ё) — консоль\nEsc — пауза\n1-3 — оружие · 4 — граната · 5 — C4\nE — подобрать предмет", 12, Color("6f7b81"))
 	nav.add_child(navhint)
 
 	var foot := Panel.new()
@@ -7600,7 +7594,6 @@ func _input(event: InputEvent) -> void:
 			KEY_1: switch_weapon("rifle")
 			KEY_2: switch_weapon("pistol")
 			KEY_3: switch_weapon("knife")
-			KEY_4: switch_weapon("portal")
 			KEY_5: switch_weapon("bomb")
 			KEY_6: switch_weapon("shotgun")
 			KEY_7: switch_weapon("sniper")
@@ -8220,7 +8213,7 @@ func _update_hud(delta: float) -> void:
 	elif bomb != null:
 		hint = "C4: %.1f c" % float(bomb["t"])
 	if state["game_mode"] == "buy" and not state["buy_open"] and bomb == null:
-		hint = _t("B — закупка · $%d · раунд %d/8  %d:%d", "B — buy · $%d · round %d/8  %d:%d") % [state["money"], int(state.get("round",1)), int(state.get("round_wins",0)), int(state.get("round_losses",0))]
+		hint = _t("B — закупка · $%d · раунд %d/24  %d:%d", "B — buy · $%d · round %d/8  %d:%d") % [state["money"], int(state.get("round",1)), int(state.get("round_wins",0)), int(state.get("round_losses",0))]
 	if carried != null:
 		hint = "ЛКМ — бросить · E — отпустить"
 	elif weapon == "knife":
@@ -9180,21 +9173,28 @@ func _round_end(win: bool) -> void:
 		return
 	if win:
 		state["round_wins"] = int(state["round_wins"]) + 1
+		state["money"] = mini(16000, int(state["money"]) + 3250)
 	else:
 		state["round_losses"] = int(state["round_losses"]) + 1
+		var loss_bonus: int = 1400 + mini(int(state["round_losses"]), 4) * 500
+		state["money"] = mini(16000, int(state["money"]) + loss_bonus)
+		_feed("+$%d к закупу (поражение)" % loss_bonus)
 	if bomb != null and is_instance_valid(bomb.get("node")):
 		bomb["node"].queue_free()
 	bomb = null
 	state["defuse_t"] = 0.0
 	var total: int = int(state["round"]) + 1
-	if total > 8:
-		state["round"] = 8
+	if int(state["round_wins"]) >= 13 or int(state["round_losses"]) >= 13 or total > 24:
+		state["round"] = mini(total, 24)
 		var fw := int(state["round_wins"])
 		var fl := int(state["round_losses"])
 		_match_end(fw > fl, fw == fl)
 		return
 	state["round"] = total
-	_feed("РАУНД %d / 8 · счёт %d:%d" % [total, state["round_wins"], state["round_losses"]])
+	if total == 13:
+		state["team"] = "t" if str(state["team"]) == "ct" else "ct"
+		_feed("СМЕНА СТОРОН · теперь ты " + ("T" if str(state["team"]) == "t" else "CT"))
+	_feed("РАУНД %d / 24 · счёт %d:%d" % [total, state["round_wins"], state["round_losses"]])
 	if net_mode != "off" and multiplayer.is_server():
 		rpc("net_round", total, int(state["round_wins"]), int(state["round_losses"]), "reset")
 	_round_reset()
@@ -9209,7 +9209,7 @@ func _round_reset() -> void:
 	state["defuse_t"] = 0.0
 	state["buy_open"] = false
 	has_bomb = str(state["team"]) == "t"
-	weapon = "bomb" if has_bomb else "rifle"
+	weapon = "bomb" if has_bomb else "pistol"
 	hp = 100.0
 	alive = true
 	if split:
@@ -9217,9 +9217,6 @@ func _round_reset() -> void:
 		p2_alive = true
 	ammo["rifle"] = weapons["rifle"]["mag"]
 	ammo["pistol"] = weapons["pistol"]["mag"]
-	var loss_bonus: int = 500 + mini(int(state.get("round_losses", 0)), 4) * 250
-	state["money"] = min(16000, int(state["money"]) + loss_bonus)
-	_feed("+$%d к закупу (серия поражений %d)" % [loss_bonus, int(state.get("round_losses", 0))])
 	_respawn_bots_for_round()
 	respawn_player()
 	rebuild_viewmodel()
@@ -9247,7 +9244,7 @@ func _state_duel_reset() -> void:
 	if bomb != null and is_instance_valid(bomb.get("node")):
 		bomb["node"].queue_free()
 	bomb = null
-	_feed("РАУНД %d / 8 · счёт %d:%d" % [int(state["round"]), int(state["round_wins"]), int(state["round_losses"])])
+	_feed("РАУНД %d / 24 · счёт %d:%d" % [int(state["round"]), int(state["round_wins"]), int(state["round_losses"])])
 
 
 func _duel_bot_spawn(name: String) -> Vector3:
@@ -9356,45 +9353,57 @@ func _build_buy_menu() -> void:
 	if buy_menu != null and is_instance_valid(buy_menu):
 		buy_menu.queue_free()
 	var root := Panel.new()
-	root.position = Vector2(400, 140)
-	root.size = Vector2(480, 420)
+	root.position = Vector2(380, 16)
+	root.size = Vector2(520, 670)
 	root.add_theme_stylebox_override("panel", _cs_flat(Color("121619"), Color("2c3438")))
 	hud.add_child(root)
 	buy_menu = root
 	var v := VBoxContainer.new()
-	v.position = Vector2(20, 16)
-	v.custom_minimum_size = Vector2(440, 0)
+	v.position = Vector2(20, 8)
+	v.custom_minimum_size = Vector2(480, 0)
+	v.add_theme_constant_override("separation", 1)
 	root.add_child(v)
-	v.add_child(_cs_section("ЗАКУПКА  ·  $%d" % state["money"]))
+	v.add_child(_cs_section("ЗАКУПКА CS:GO  ·  $%d" % state["money"]))
 	var items := [
-		["АКК-К (rifle)  — $2700", "rifle"],
-		["Дробовик  — $1200", "shotgun"],
-		["AWM-K снайперка  — $4750", "sniper"],
-		["USP-K (pistol)  — $500", "pistol"],
-		["Броня (100)  — $650", "armor"],
-		["Дефузер (CT)  — $650", "defuse"],
-		["Броня 2 (100+HP)  — $1000", "armor2"],
+		["ВИНТОВКИ", ""],
+		["AK-47  — $2700", "rifle"],
+		["AWP  — $4750", "sniper"],
+		["ПИСТОЛЕТЫ", ""],
+		["USP-S  — $200", "pistol"],
+		["Desert Eagle  — $700", "revolver"],
+		["ДРОБОВИКИ", ""],
+		["XM1014  — $2000", "shotgun"],
+		["СУБ-ПУЛЕМЁТЫ", ""],
+		["MP9  — $1250", "pp"],
+		["ГРАНАТЫ", ""],
 		["Флешка  — $200", "flash"],
 		["Дымовая  — $300", "smoke"],
-		["Патроны  — $60", "ammo"],
+		["Осколочная  — $300", "frag"],
+		["СНАРЯЖЕНИЕ", ""],
+		["Броня  — $650", "armor"],
+		["Броня + шлем  — $1000", "armor2"],
+		["Дефузер  — $400", "defuse"],
 	]
 	for it in items:
+		if str(it[1]) == "":
+			v.add_child(_hud_label("· " + str(it[0]), 12, Color("e08c2e")))
+			continue
 		var b := Button.new()
 		b.text = it[0]
-		b.custom_minimum_size = Vector2(0, 44)
+		b.custom_minimum_size = Vector2(0, 26)
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		var key: String = it[1]
 		b.pressed.connect(func(): _buy_item(key))
 		v.add_child(b)
 	var close_b := Button.new()
 	close_b.text = "ЗАКРЫТЬ (B)"
-	close_b.custom_minimum_size = Vector2(0, 40)
+	close_b.custom_minimum_size = Vector2(0, 30)
 	close_b.pressed.connect(func(): _buy_close())
 	v.add_child(close_b)
 
 
 func _buy_item(kind: String) -> void:
-	var price := {"rifle": 2700, "pistol": 500, "armor": 650, "armor2": 1000, "defuse": 650, "ammo": 60, "shotgun": 1200, "sniper": 4750, "flash": 200, "smoke": 300}
+	var price := {"rifle": 2700, "sniper": 4750, "pistol": 200, "revolver": 700, "shotgun": 2000, "pp": 1250, "armor": 650, "armor2": 1000, "defuse": 400, "flash": 200, "smoke": 300, "frag": 300}
 	if not price.has(kind):
 		return
 	var cost: int = price[kind]
@@ -9409,6 +9418,12 @@ func _buy_item(kind: String) -> void:
 		"pistol":
 			ammo["pistol"] = weapons["pistol"]["mag"]
 			switch_weapon("pistol")
+		"revolver":
+			ammo["revolver"] = weapons["revolver"]["mag"]
+			switch_weapon("revolver")
+		"pp":
+			ammo["pp"] = weapons["pp"]["mag"]
+			switch_weapon("pp")
 		"shotgun":
 			ammo["shotgun"] = weapons["shotgun"]["mag"]
 			switch_weapon("shotgun")
@@ -9432,16 +9447,9 @@ func _buy_item(kind: String) -> void:
 		"smoke":
 			grenade_smoke += 1
 			_show_hint("дымовая: %d" % grenade_smoke)
-		"ammo":
-			ammo["rifle"] = int(weapons["rifle"]["mag"]) * 3
-			ammo["pistol"] = int(weapons["pistol"]["mag"]) * 3
-		"bomb":
-			if str(state["team"]) != "t":
-				_show_hint("C4 только за сторону T")
-			elif not has_bomb:
-				has_bomb = true
-				weapon = "bomb"
-				rebuild_viewmodel()
+		"frag":
+			grenade_frag += 1
+			_show_hint("осколочная: %d" % grenade_frag)
 	_build_buy_menu()
 
 
@@ -12440,7 +12448,7 @@ func _tutorial_open() -> void:
 	for line in [
 		"1. Движение — WASD, прыжок — пробел, присед — Ctrl.",
 		"2. Стрельба — ЛКМ, прицел — ПКМ, перезарядка — R.",
-		"3. Оружие — 1-5. Портал-ган на 4, C4 на 5.",
+		"3. Оружие — 1-3, граната — 4, C4 — 5.",
 		"4. Закупка — B (только в обычном режиме).",
 		"5. Подобрать предмет — E. Меню модов — 8.",
 		"6. Консоль — ` (тильда). F11 — полный экран.",
