@@ -195,6 +195,7 @@ var bots := []
 var enemies := []
 var props := []
 var effects := []
+var bot_grenades := []
 var pickups := []
 var tracers := []
 var _tracer_pool := []
@@ -6981,7 +6982,7 @@ func _save_profile() -> void:
 	cf.set_value("profile", "ui_scale", ui_scale)
 	cf.set_value("match", "bot_count", int(state.get("bot_count", 5)))
 	cf.set_value("match", "difficulty", str(state.get("difficulty", "normal")))
-	cf.set_value("match", "match_kills", int(state.get("match_kills", 5)))
+	cf.set_value("match", "match_kills", int(sp_mk.value) if sp_mk != null and is_instance_valid(sp_mk) else int(state.get("match_kills", 20)))
 	cf.set_value("match", "round_limit", int(state.get("round_limit", 115)))
 	cf.set_value("match", "start_money", int(state.get("start_money", 800)))
 	cf.save("user://profile.cfg")
@@ -7756,6 +7757,7 @@ func _process(delta: float) -> void:
 		vp2.content_scale_factor = ui_scale
 	_tick_mines(delta)
 	_tick_zones(delta)
+	_update_bot_grenades(delta)
 	if state["mode"] == "playing" and not state["paused"]:
 		if state["game_mode"] == "survival":
 			state["wave_t"] = float(state["wave_t"]) + delta
@@ -8156,13 +8158,16 @@ func _draw_minimap() -> void:
 	minimap.draw_circle(pc, 3.2, Color(0.45, 1.0, 0.55))
 	var fdir: Vector2 = Vector2(-sin(yaw), -cos(yaw)) * 7.0
 	minimap.draw_line(pc, pc + fdir, Color(0.45, 1.0, 0.55), 1.6)
-	for e in enemies:
-		if not is_instance_valid(e.get("node")):
-			continue
-		var ep: Vector2 = Vector2(e["node"].global_position.x, e["node"].global_position.z)
-		minimap.draw_circle((ep - mn) * k + off, 2.6, Color(0.95, 0.28, 0.22))
+	if state["game_mode"] == "buy":
+		for e in enemies:
+			if not is_instance_valid(e.get("node")):
+				continue
+			var ep: Vector2 = Vector2(e["node"].global_position.x, e["node"].global_position.z)
+			minimap.draw_circle((ep - mn) * k + off, 2.6, Color(0.95, 0.28, 0.22))
 	for b in bots:
 		if not is_instance_valid(b.get("node")) or bool(b.get("dead", false)):
+			continue
+		if float(b.get("spotted", 0.0)) <= 0.0:
 			continue
 		var bp0: Vector2 = Vector2(b["node"].global_position.x, b["node"].global_position.z)
 		minimap.draw_circle((bp0 - mn) * k + off, 2.4, Color(0.98, 0.45, 0.2))
@@ -8193,7 +8198,7 @@ func _update_hud(delta: float) -> void:
 	if lbl_map != null:
 		var _mode_name := "СВОБОДНЫЙ" if state["game_mode"] == "free" else ("ЗАКУПКА" if state["game_mode"] == "buy" else "ДЕЗМАТЧ")
 		var _team_tag := "T" if str(state["team"]) == "t" else "CT"
-		lbl_map.text = str(state["map"]).to_upper() + "  ·  " + _team_tag + "  ·  " + _mode_name + (("  ·  РАУНД %d/8 %d:%d" % [int(state.get("round", 1)), int(state.get("round_wins", 0)), int(state.get("round_losses", 0))]) if state["game_mode"] == "buy" or bool(state.get("duel", false)) else "")
+		lbl_map.text = str(state["map"]).to_upper() + "  ·  " + _team_tag + "  ·  " + _mode_name + (("  ·  РАУНД %d/24 %d:%d" % [int(state.get("round", 1)), int(state.get("round_wins", 0)), int(state.get("round_losses", 0))]) if state["game_mode"] == "buy" or bool(state.get("duel", false)) else "")
 	if net_mode != "off":
 		lbl_kills.text = _t("ФРАГИ %d", "FRAGS %d") % scores.get(my_id, 0)
 	elif state["game_mode"] == "dm" or state["game_mode"] == "buy":
@@ -8664,7 +8669,7 @@ func _match_end(won: bool, draw := false) -> void:
 		result_title.add_theme_color_override("font_color", Color("ff6a56"))
 	var round_info := ""
 	if state["game_mode"] == "buy" or bool(state.get("duel", false)):
-		round_info = "\nраунды: %d : %d  (%d/8)" % [int(state["round_wins"]), int(state["round_losses"]), int(state.get("round", 1))]
+		round_info = "\nраунды: %d : %d  (%d/24)" % [int(state["round_wins"]), int(state["round_losses"]), int(state.get("round", 1))]
 	var hist := _match_history_text()
 	var coins_gain := 5 + kills
 	state["coins"] = int(state.get("coins", 0)) + coins_gain
@@ -8841,19 +8846,14 @@ func _update_bots(delta: float) -> void:
 		b["cd"] -= delta
 		if float(b.get("react", 0.0)) > 0.0:
 			b["react"] = float(b["react"]) - delta
-		if b.has("nade_t") and float(b["nade_t"]) > 0.0:
-			b["nade_t"] = float(b["nade_t"]) - delta
-			if float(b["nade_t"]) <= 0.0:
-				var np: Vector3 = b["nade_pos"]
-				if player.global_position.distance_to(np) < 6.0 and alive:
-					hurt_player(55.0)
-				_play_sfx("win")
+		if float(b.get("spotted", 0.0)) > 0.0:
+			b["spotted"] = maxf(0.0, float(b["spotted"]) - delta)
 		b["nade_cd"] = float(b.get("nade_cd", randf_range(4.0, 8.0))) - delta
 		if float(b["nade_cd"]) <= 0.0 and dist < 24.0 and dist > 6.0 and not bool(state.get("training", false)):
 			b["nade_cd"] = randf_range(7.0, 12.0)
-			b["nade_t"] = 1.4
-			b["nade_pos"] = player.global_position
-			_feed("бот бросил гранату")
+			b["spotted"] = 1.2
+			_bot_throw_nade(node.global_position + Vector3(0, 1.35, 0), player.global_position)
+			_feed("бот бросил осколочную гранату")
 		if str(b.get("role", "")) == "medic":
 			for o in bots:
 				if o == b or o["dead"] or not is_instance_valid(o["node"]):
@@ -8884,6 +8884,7 @@ func _update_bots(delta: float) -> void:
 				b["aim_off"] = lerp(float(b.get("aim_off", 0.0)), randf_range(-1.4, 1.4), 0.4)
 				_spawn_tracer(from, hit["position"], Color("ffcf7a"))
 				_play_sfx("enemy")
+				b["spotted"] = 1.2
 				if randf() < acc:
 					last_hit_from = node.global_position
 					hurt_player(BOT_DMG * (1.6 if r2 == "sniper" else (0.7 if r2 == "runner" else 1.0)))
@@ -9280,6 +9281,60 @@ func _respawn_bots_for_round() -> void:
 		spawn_bot(sp, "ЧИПС-%d" % (bots.size() + 1))
 
 
+func _bot_throw_nade(from: Vector3, target: Vector3) -> void:
+	var mi := MeshInstance3D.new()
+	var sm := SphereMesh.new()
+	sm.radius = 0.09
+	sm.height = 0.18
+	mi.mesh = sm
+	var gm := StandardMaterial3D.new()
+	gm.albedo_color = Color("6f7c4a")
+	mi.material_override = gm
+	add_child(mi)
+	mi.global_position = from
+	bot_grenades.append({"node": mi, "from": from, "to": target, "t": 1.5, "total": 1.5, "beep_t": 0.0})
+	_play_sfx("reload")
+
+
+func _update_bot_grenades(delta: float) -> void:
+	var keep: Array = []
+	for n in bot_grenades:
+		if not is_instance_valid(n["node"]):
+			continue
+		var t: float = float(n["t"]) - delta
+		n["t"] = t
+		var from: Vector3 = n["from"]
+		var to: Vector3 = n["to"]
+		var total: float = float(n["total"])
+		var k: float = clampf(1.0 - t / total, 0.0, 1.0)
+		var p: Vector3 = from.lerp(to, k)
+		p.y += sin(k * PI) * 2.2
+		n["node"].global_position = p
+		if t > 0.0:
+			if t < 0.8:
+				n["beep_t"] = float(n["beep_t"]) - delta
+				if float(n["beep_t"]) <= 0.0:
+					n["beep_t"] = 0.25
+					_play_sfx("beep")
+			keep.append(n)
+			continue
+		var np: Vector3 = to
+		for b in bots:
+			if not b["dead"] and is_instance_valid(b["node"]):
+				var bd: float = b["node"].global_position.distance_to(np)
+				if bd < 5.0:
+					damage_bot(b, 110.0 * (1.0 - bd / 5.0))
+		var pd: float = player.global_position.distance_to(np)
+		if pd < 6.0 and alive:
+			hurt_player(55.0 * (1.0 - pd / 7.0))
+		for i in range(8):
+			_spawn_spark(np + Vector3(randf_range(-0.8, 0.8), 0.3, randf_range(-0.8, 0.8)), Color("ffb347"))
+		_play_sfx("win")
+		_feed("осколочная: взрыв")
+		n["node"].queue_free()
+	bot_grenades = keep
+
+
 func _update_effects(delta: float) -> void:
 	for e in effects:
 		if not is_instance_valid(e["node"]):
@@ -9619,7 +9674,14 @@ func start_game(split_mode := false) -> void:
 	var _mi := menu_mode.get_selected_id()
 	state["game_mode"] = "free" if _mi == 1 else ("buy" if _mi == 2 else "dm")
 	state["duel"] = _mi == 3
-	if _mi == 3:
+	state["training"] = false
+	state["boss"] = false
+	if _mi == 0:
+		state["game_mode"] = "dm"
+		state["match_kills"] = 20
+		if sp_mk != null and is_instance_valid(sp_mk):
+			sp_mk.set_value_no_signal(20.0)
+	elif _mi == 3:
 		state["bot_count"] = 1
 		state["match_kills"] = 1
 	elif _mi == 4:
@@ -9704,6 +9766,10 @@ func clear_entities() -> void:
 		if is_instance_valid(e["node"]):
 			e["node"].queue_free()
 	enemies.clear()
+	for n in bot_grenades:
+		if is_instance_valid(n["node"]):
+			n["node"].queue_free()
+	bot_grenades.clear()
 	for p in props:
 		if is_instance_valid(p["node"]):
 			p["node"].queue_free()
@@ -11789,7 +11855,14 @@ func _start_custom_map(key: String) -> void:
 	var _mi := menu_mode.get_selected_id()
 	state["game_mode"] = "free" if _mi == 1 else ("buy" if _mi == 2 else "dm")
 	state["duel"] = _mi == 3
-	if _mi == 3:
+	state["training"] = false
+	state["boss"] = false
+	if _mi == 0:
+		state["game_mode"] = "dm"
+		state["match_kills"] = 20
+		if sp_mk != null and is_instance_valid(sp_mk):
+			sp_mk.set_value_no_signal(20.0)
+	elif _mi == 3:
 		state["bot_count"] = 1
 		state["match_kills"] = 1
 	elif _mi == 4:
