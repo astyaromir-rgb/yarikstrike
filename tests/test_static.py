@@ -27,7 +27,8 @@ class GameStaticTests(unittest.TestCase):
         self.assertIn("hurt_player(BOT_DMG", self.src)
 
     def test_duel_eight_rounds(self):
-        self.assertIn("total > 8", self.src)
+        self.assertIn("total > 24", self.src)
+        self.assertIn(">= 13", self.src)
         self.assertIn("_match_end(fw > fl, fw == fl)", self.src)
 
     def test_draw_title(self):
