@@ -192,6 +192,7 @@ var level_root: Node3D
 var level_body: StaticBody3D
 var mats := {}
 var bots := []
+var ally_bots := []
 var enemies := []
 var props := []
 var effects := []
@@ -5976,6 +5977,10 @@ func load_map(name: String) -> void:
 		if is_instance_valid(b.node):
 			b.node.queue_free()
 	bots.clear()
+	for a in ally_bots:
+		if is_instance_valid(a.get("node")):
+			a["node"].queue_free()
+	ally_bots.clear()
 	for e in enemies:
 		if is_instance_valid(e.node):
 			e.node.queue_free()
@@ -6013,6 +6018,7 @@ func load_map(name: String) -> void:
 				if bots.size() >= cap:
 					break
 				spawn_bot(sp, "ЧИПС-%d" % (bots.size() + 1))
+		_spawn_allies(name)
 
 
 func _build_player() -> void:
@@ -6225,6 +6231,7 @@ func _build_ui() -> void:
 	minimap = Control.new()
 	minimap.position = Vector2(4, 4)
 	minimap.size = Vector2(128, 128)
+	minimap.clip_contents = true
 	minimap.draw.connect(_draw_minimap)
 	mm_panel.add_child(minimap)
 	lbl_hint = _hud_label("", 14, Color("ffd479"))
@@ -7638,6 +7645,8 @@ func _load_profile() -> void:
 		cross_scale = float(cf.get_value("profile", "cross_scale", 1.0))
 		ui_scale = float(cf.get_value("profile", "ui_scale", 1.0))
 		state["bot_count"] = int(cf.get_value("match", "bot_count", 5))
+		if int(state["bot_count"]) < 2:
+			state["bot_count"] = 5
 		state["difficulty"] = str(cf.get_value("match", "difficulty", "normal"))
 		state["match_kills"] = int(cf.get_value("match", "match_kills", 5))
 		state["round_limit"] = int(cf.get_value("match", "round_limit", 115))
@@ -7686,7 +7695,7 @@ func _save_profile() -> void:
 	cf.set_value("profile", "lang", str(state.get("lang", "ru")))
 	cf.set_value("profile", "cross_scale", cross_scale)
 	cf.set_value("profile", "ui_scale", ui_scale)
-	cf.set_value("match", "bot_count", int(state.get("bot_count", 5)))
+	cf.set_value("match", "bot_count", int(sp_bots.value) if sp_bots != null and is_instance_valid(sp_bots) else int(state.get("bot_count", 5)))
 	cf.set_value("match", "difficulty", str(state.get("difficulty", "normal")))
 	cf.set_value("match", "match_kills", int(sp_mk.value) if sp_mk != null and is_instance_valid(sp_mk) else int(state.get("match_kills", 20)))
 	cf.set_value("match", "round_limit", int(state.get("round_limit", 115)))
@@ -8452,6 +8461,7 @@ func _physics_process(delta: float) -> void:
 	if player.global_position.y < -8:
 		player.global_position = _player_spawn(state["map"]) + Vector3(0, 0.05, 0)
 	_update_bots(delta)
+	_update_ally_bots(delta)
 
 
 func _process(delta: float) -> void:
@@ -8829,6 +8839,12 @@ func use_key() -> void:
 
 
 
+func _mm_rot(v: Vector2, ang: float) -> Vector2:
+	var c := cos(ang)
+	var sn := sin(ang)
+	return Vector2(v.x * c - v.y * sn, v.x * sn + v.y * c)
+
+
 func _draw_minimap() -> void:
 	if minimap == null:
 		return
@@ -8849,37 +8865,57 @@ func _draw_minimap() -> void:
 	var span_max: float = max(span.x, span.y)
 	if span_max <= 0.01:
 		return
-	var k: float = (sz.x - 6.0) / span_max
-	var off := (sz - span * k) * 0.5
+	var ppos: Vector2 = Vector2(player.global_position.x, player.global_position.z)
+	var k: float = (sz.x - 6.0) / span_max * 1.35
+	var center: Vector2 = sz * 0.5
+	var min_w: float = 1.0 / k
+	minimap.draw_set_transform(center, yaw, Vector2(k, k))
 	for b in minimap_blocks:
-		var hw: float = float(b[2]) * 0.5 * k
-		var hd: float = float(b[3]) * 0.5 * k
-		var cx: float = (float(b[0]) - mn.x) * k + off.x
-		var cz: float = (float(b[1]) - mn.y) * k + off.y
+		var hw: float = float(b[2]) * 0.5
+		var hd: float = float(b[3]) * 0.5
+		var bx: float = float(b[0]) - ppos.x
+		var bz: float = float(b[1]) - ppos.y
 		var col := Color(str(b[4]))
 		col.a = 0.55
-		minimap.draw_rect(Rect2(Vector2(cx - hw, cz - hd), Vector2(max(1.0, hw * 2.0), max(1.0, hd * 2.0))), col)
-	var ppos: Vector2 = Vector2(player.global_position.x, player.global_position.z)
-	var pc := (ppos - mn) * k + off
-	minimap.draw_circle(pc, 3.2, Color(0.45, 1.0, 0.55))
-	var fdir: Vector2 = Vector2(-sin(yaw), -cos(yaw)) * 7.0
-	minimap.draw_line(pc, pc + fdir, Color(0.45, 1.0, 0.55), 1.6)
+		minimap.draw_rect(Rect2(Vector2(bx - hw, bz - hd), Vector2(max(min_w, hw * 2.0), max(min_w, hd * 2.0))), col)
+	minimap.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	var view := Rect2(Vector2.ZERO, sz)
+	minimap.draw_circle(center, 3.2, Color(0.45, 1.0, 0.55))
+	minimap.draw_line(center, center + Vector2(0.0, -7.0), Color(0.45, 1.0, 0.55), 1.6)
+	for a in ally_bots:
+		if not is_instance_valid(a.get("node")):
+			continue
+		var apw: Vector2 = Vector2(a["node"].global_position.x, a["node"].global_position.z) - ppos
+		var ap: Vector2 = center + _mm_rot(apw, yaw) * k
+		if view.has_point(ap):
+			minimap.draw_circle(ap, 2.4, Color(0.45, 0.72, 1.0))
 	if state["game_mode"] == "buy":
 		for e in enemies:
 			if not is_instance_valid(e.get("node")):
 				continue
-			var ep: Vector2 = Vector2(e["node"].global_position.x, e["node"].global_position.z)
-			minimap.draw_circle((ep - mn) * k + off, 2.6, Color(0.95, 0.28, 0.22))
+			var epw: Vector2 = Vector2(e["node"].global_position.x, e["node"].global_position.z) - ppos
+			var ep: Vector2 = center + _mm_rot(epw, yaw) * k
+			if view.has_point(ep):
+				minimap.draw_circle(ep, 2.6, Color(0.95, 0.28, 0.22))
+	var font := ThemeDB.fallback_font
 	for b in bots:
 		if not is_instance_valid(b.get("node")) or bool(b.get("dead", false)):
 			continue
-		if float(b.get("spotted", 0.0)) <= 0.0:
+		if float(b.get("spotted", 0.0)) <= 0.0 and float(b.get("new_t", 0.0)) <= 0.0:
 			continue
-		var bp0: Vector2 = Vector2(b["node"].global_position.x, b["node"].global_position.z)
-		minimap.draw_circle((bp0 - mn) * k + off, 2.4, Color(0.98, 0.45, 0.2))
+		var bpw: Vector2 = Vector2(b["node"].global_position.x, b["node"].global_position.z) - ppos
+		var bp: Vector2 = center + _mm_rot(bpw, yaw) * k
+		if not view.has_point(bp):
+			continue
+		minimap.draw_circle(bp, 2.4, Color(0.98, 0.45, 0.2))
+		if float(b.get("new_t", 0.0)) > 0.0:
+			minimap.draw_arc(bp, 5.5, 0.0, TAU, 16, Color(1.0, 0.85, 0.3), 1.4)
+			minimap.draw_string(font, bp + Vector2(6.0, -4.0), str(b.get("name", "бот")), HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color(1.0, 0.85, 0.3))
 	if bomb != null:
-		var bp: Vector2 = Vector2(bomb["pos"].x, bomb["pos"].z)
-		minimap.draw_circle((bp - mn) * k + off, 3.0, Color(1.0, 0.7, 0.2))
+		var bpw2: Vector2 = Vector2(bomb["pos"].x, bomb["pos"].z) - ppos
+		var bsp: Vector2 = center + _mm_rot(bpw2, yaw) * k
+		if view.has_point(bsp):
+			minimap.draw_circle(bsp, 3.0, Color(1.0, 0.7, 0.2))
 
 func _update_hud(delta: float) -> void:
 	lbl_hp.text = ("P1 %d" % int(max(0, hp))) if split else str(int(max(0, hp)))
@@ -9006,6 +9042,124 @@ func cycle_skin() -> void:
 	rebuild_viewmodel()
 	_save_profile()
 	_feed("скин: %s" % weapon_skin)
+
+func _spawn_allies(name: String) -> void:
+	if bool(state.get("duel", false)) or bool(state.get("training", false)) or str(state["game_mode"]) == "free":
+		return
+	var base := _player_spawn(name)
+	spawn_ally_bot(base + Vector3(1.1, 0.05, 1.1), "СОЮЗНИК-1")
+	spawn_ally_bot(base + Vector3(-1.1, 0.05, 1.1), "СОЮЗНИК-2")
+
+
+func spawn_ally_bot(pos: Vector3, bname: String) -> void:
+	var b := CharacterBody3D.new()
+	b.collision_layer = 0
+	b.collision_mask = 1
+	b.position = pos
+	var cs := CollisionShape3D.new()
+	var cap := CapsuleShape3D.new()
+	cap.radius = 0.32
+	cap.height = 1.75
+	cs.shape = cap
+	cs.position.y = 0.9
+	b.add_child(cs)
+	var torso := MeshInstance3D.new()
+	var tb := BoxMesh.new()
+	tb.size = Vector3(0.52, 0.64, 0.34)
+	torso.mesh = tb
+	torso.position.y = 1.03
+	var tm := StandardMaterial3D.new()
+	tm.albedo_color = Color("3f6f9a")
+	torso.material_override = tm
+	b.add_child(torso)
+	var head := MeshInstance3D.new()
+	var sm := SphereMesh.new()
+	sm.radius = 0.18
+	sm.height = 0.36
+	head.mesh = sm
+	head.position.y = 1.52
+	var hm := StandardMaterial3D.new()
+	hm.albedo_color = Color("d2a06a")
+	head.material_override = hm
+	b.add_child(head)
+	var gun := MeshInstance3D.new()
+	var gb := BoxMesh.new()
+	gb.size = Vector3(0.08, 0.1, 0.52)
+	gun.mesh = gb
+	gun.position = Vector3(0.16, 1.12, -0.36)
+	var gm := StandardMaterial3D.new()
+	gm.albedo_color = Color("2c3138")
+	gun.material_override = gm
+	b.add_child(gun)
+	add_child(b)
+	ally_bots.append({"node": b, "name": bname, "cd": randf_range(0.4, 0.9), "spawn": pos})
+
+
+func _update_ally_bots(delta: float) -> void:
+	for a in ally_bots:
+		if not is_instance_valid(a.get("node")):
+			continue
+		var node: CharacterBody3D = a["node"]
+		var ppos := player.global_position
+		var to_p := ppos - node.global_position
+		to_p.y = 0.0
+		var dp := to_p.length()
+		var target = null
+		var best := 26.0
+		for eb in bots:
+			if eb["dead"] or not is_instance_valid(eb["node"]):
+				continue
+			var d: float = eb["node"].global_position.distance_to(node.global_position)
+			if d < best:
+				var lq := PhysicsRayQueryParameters3D.create(node.global_position + Vector3(0, 1.4, 0), eb["node"].global_position + Vector3(0, 1.1, 0), 1, [node.get_rid(), eb["node"].get_rid()])
+				var lhit := get_world_3d().direct_space_state.intersect_ray(lq)
+				if lhit.is_empty():
+					best = d
+					target = eb
+		var move_dir := Vector3.ZERO
+		if target != null:
+			var tp: Vector3 = target["node"].global_position
+			var to_t := tp - node.global_position
+			to_t.y = 0.0
+			if to_t.length() > 9.0:
+				move_dir = to_t.normalized()
+			elif dp > 9.0:
+				move_dir = to_p.normalized()
+			elif to_t.length() < 4.0:
+				move_dir = -to_t.normalized()
+			if to_t.length() > 0.1:
+				node.look_at(node.global_position + to_t, Vector3.UP)
+		elif dp > 6.0:
+			move_dir = to_p.normalized()
+		elif dp < 2.2:
+			move_dir = -to_p.normalized()
+		if move_dir.length() > 0.1:
+			var avoid_q := PhysicsRayQueryParameters3D.create(node.global_position + Vector3(0, 0.7, 0), node.global_position + Vector3(0, 0.7, 0) + move_dir * 1.4, 1, [node.get_rid()])
+			if not get_world_3d().direct_space_state.intersect_ray(avoid_q).is_empty():
+				move_dir = move_dir.cross(Vector3.UP).normalized() * (1.0 if int(node.get_instance_id()) % 2 == 0 else -1.0)
+			if target == null:
+				node.look_at(node.global_position + move_dir, Vector3.UP)
+		node.velocity = Vector3(move_dir.x * 3.6, node.velocity.y, move_dir.z * 3.6)
+		if node.is_on_floor() and move_dir.length() > 0.1:
+			var jq := PhysicsRayQueryParameters3D.create(node.global_position + Vector3(0, 0.6, 0), node.global_position + Vector3(0, 0.6, 0) + move_dir * 1.3, 1, [node.get_rid()])
+			if not get_world_3d().direct_space_state.intersect_ray(jq).is_empty():
+				node.velocity.y = 7.0
+		if not node.is_on_floor():
+			node.velocity.y -= 20.0 * delta
+		node.move_and_slide()
+		a["cd"] = float(a.get("cd", 0.8)) - delta
+		if target != null and float(a["cd"]) <= 0.0:
+			a["cd"] = randf_range(0.55, 0.95)
+			var from := node.global_position + Vector3(0, 1.35, 0)
+			var tpos: Vector3 = target["node"].global_position + Vector3(0, 1.1, 0)
+			var q := PhysicsRayQueryParameters3D.create(from, tpos, 1, [node.get_rid(), target["node"].get_rid()])
+			var hit := get_world_3d().direct_space_state.intersect_ray(q)
+			if hit.is_empty():
+				_spawn_tracer(from, tpos, Color("9fd4ff"))
+				_play_sfx("enemy")
+				target["hp"] = maxf(12.0, float(target["hp"]) - 14.0)
+				_spawn_blood(tpos, 10.0)
+
 
 func damage_bot(b, dmg: float) -> void:
 	if b["dead"]:
@@ -9554,12 +9708,19 @@ func _update_bots(delta: float) -> void:
 			b["react"] = float(b["react"]) - delta
 		if float(b.get("spotted", 0.0)) > 0.0:
 			b["spotted"] = maxf(0.0, float(b["spotted"]) - delta)
+		if float(b.get("new_t", 0.0)) > 0.0:
+			b["new_t"] = maxf(0.0, float(b["new_t"]) - delta)
 		b["nade_cd"] = float(b.get("nade_cd", randf_range(4.0, 8.0))) - delta
-		if float(b["nade_cd"]) <= 0.0 and dist < 24.0 and dist > 6.0 and not bool(state.get("training", false)):
-			b["nade_cd"] = randf_range(7.0, 12.0)
-			b["spotted"] = 1.2
-			_bot_throw_nade(node.global_position + Vector3(0, 1.35, 0), player.global_position)
-			_feed("бот бросил осколочную гранату")
+		if float(b["nade_cd"]) <= 0.0 and state["game_mode"] == "buy" and dist < 24.0 and dist > 6.0 and not bool(state.get("training", false)):
+			var nq := PhysicsRayQueryParameters3D.create(node.global_position + Vector3(0, 1.35, 0), player.global_position + Vector3(0, 1.2, 0), 0xFFFFFFFF, [node.get_rid()])
+			var nhit := get_world_3d().direct_space_state.intersect_ray(nq)
+			if nhit and nhit["collider"] == player:
+				b["nade_cd"] = randf_range(7.0, 12.0)
+				b["spotted"] = 1.2
+				_bot_throw_nade(node.global_position + Vector3(0, 1.35, 0), player.global_position)
+				_feed("бот бросил осколочную гранату")
+			else:
+				b["nade_cd"] = 1.0
 		if str(b.get("role", "")) == "medic":
 			for o in bots:
 				if o == b or o["dead"] or not is_instance_valid(o["node"]):
@@ -9590,6 +9751,9 @@ func _update_bots(delta: float) -> void:
 				b["aim_off"] = lerp(float(b.get("aim_off", 0.0)), randf_range(-1.4, 1.4), 0.4)
 				_spawn_tracer(from, hit["position"], Color("ffcf7a"))
 				_play_sfx("enemy")
+				if float(b.get("spotted", 0.0)) <= 0.0:
+					b["new_t"] = 3.0
+					_feed("замечен враг: %s" % str(b.get("name", "бот")))
 				b["spotted"] = 1.2
 				if randf() < acc:
 					last_hit_from = node.global_position
@@ -10385,8 +10549,12 @@ func start_game(split_mode := false) -> void:
 	if _mi == 0:
 		state["game_mode"] = "dm"
 		state["match_kills"] = 20
+		state["bot_count"] = maxi(2, int(sp_bots.value)) if sp_bots != null and is_instance_valid(sp_bots) else int(state.get("bot_count", 5))
 		if sp_mk != null and is_instance_valid(sp_mk):
 			sp_mk.set_value_no_signal(20.0)
+	elif _mi == 2:
+		state["game_mode"] = "buy"
+		state["bot_count"] = maxi(2, int(sp_bots.value)) if sp_bots != null and is_instance_valid(sp_bots) else int(state.get("bot_count", 5))
 	elif _mi == 3:
 		state["bot_count"] = 1
 		state["match_kills"] = 1
@@ -10468,6 +10636,10 @@ func clear_entities() -> void:
 		if is_instance_valid(b["node"]):
 			b["node"].queue_free()
 	bots.clear()
+	for a in ally_bots:
+		if is_instance_valid(a.get("node")):
+			a["node"].queue_free()
+	ally_bots.clear()
 	for e in enemies:
 		if is_instance_valid(e["node"]):
 			e["node"].queue_free()
@@ -12566,8 +12738,12 @@ func _start_custom_map(key: String) -> void:
 	if _mi == 0:
 		state["game_mode"] = "dm"
 		state["match_kills"] = 20
+		state["bot_count"] = maxi(2, int(sp_bots.value)) if sp_bots != null and is_instance_valid(sp_bots) else int(state.get("bot_count", 5))
 		if sp_mk != null and is_instance_valid(sp_mk):
 			sp_mk.set_value_no_signal(20.0)
+	elif _mi == 2:
+		state["game_mode"] = "buy"
+		state["bot_count"] = maxi(2, int(sp_bots.value)) if sp_bots != null and is_instance_valid(sp_bots) else int(state.get("bot_count", 5))
 	elif _mi == 3:
 		state["bot_count"] = 1
 		state["match_kills"] = 1
