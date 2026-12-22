@@ -5733,29 +5733,35 @@ func _build_menu() -> void:
 	ver.position = Vector2(1080, 20)
 	top.add_child(ver)
 
+	var nav_scroll := ScrollContainer.new()
+	nav_scroll.position = Vector2(24, 68)
+	nav_scroll.size = Vector2(344, 590)
+	nav_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	nav_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	menu.add_child(nav_scroll)
 	var nav := VBoxContainer.new()
-	nav.position = Vector2(40, 96)
-	nav.custom_minimum_size = Vector2(300, 0)
-	nav.add_theme_constant_override("separation", 6)
-	menu.add_child(nav)
+	nav.custom_minimum_size = Vector2(320, 0)
+	nav.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	nav.add_theme_constant_override("separation", 4)
+	nav_scroll.add_child(nav)
 	nav.add_child(_cs_section("ГЛАВНОЕ МЕНЮ"))
 	var lbl_play := _hud_label("ИГРА", 11, Color("6f7b81"))
 	nav.add_child(lbl_play)
 	var b1 := Button.new()
 	b1.text = "ИГРАТЬ"
-	b1.custom_minimum_size = Vector2(0, 46)
+	b1.custom_minimum_size = Vector2(0, 32)
 	b1.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	b1.pressed.connect(func(): start_game())
 	nav.add_child(b1)
 	var bsplit := Button.new()
 	bsplit.text = "ИГРАТЬ ВДВОЁМ"
-	bsplit.custom_minimum_size = Vector2(0, 46)
+	bsplit.custom_minimum_size = Vector2(0, 32)
 	bsplit.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	bsplit.pressed.connect(func(): start_game(true))
 	nav.add_child(bsplit)
 	var bws := Button.new()
 	bws.text = _t("МАСТЕРСКАЯ", "WORKSHOP")
-	bws.custom_minimum_size = Vector2(0, 46)
+	bws.custom_minimum_size = Vector2(0, 32)
 	bws.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	bws.pressed.connect(func(): _ws_open())
 	nav.add_child(bws)
@@ -5763,7 +5769,7 @@ func _build_menu() -> void:
 	nav.add_child(lbl_cat)
 	var bcat := Button.new()
 	bcat.text = _t("КАТАЛОГ КАРТ", "MAP CATALOG")
-	bcat.custom_minimum_size = Vector2(0, 46)
+	bcat.custom_minimum_size = Vector2(0, 32)
 	bcat.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	bcat.pressed.connect(func(): _maps_catalog_open())
 	nav.add_child(bcat)
@@ -5771,19 +5777,19 @@ func _build_menu() -> void:
 	nav.add_child(lbl_prog)
 	var bprofile := Button.new()
 	bprofile.text = _t("ПРОФИЛЬ", "PROFILE")
-	bprofile.custom_minimum_size = Vector2(0, 46)
+	bprofile.custom_minimum_size = Vector2(0, 32)
 	bprofile.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	bprofile.pressed.connect(func(): _records_open())
 	nav.add_child(bprofile)
 	var bdaily := Button.new()
 	bdaily.text = _t("ИСПЫТАНИЯ И СЕЗОН", "QUESTS & SEASON")
-	bdaily.custom_minimum_size = Vector2(0, 46)
+	bdaily.custom_minimum_size = Vector2(0, 32)
 	bdaily.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	bdaily.pressed.connect(func(): _daily_open())
 	nav.add_child(bdaily)
 	var btutor := Button.new()
 	btutor.text = _t("ОБУЧЕНИЕ", "TUTORIAL")
-	btutor.custom_minimum_size = Vector2(0, 46)
+	btutor.custom_minimum_size = Vector2(0, 32)
 	btutor.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	btutor.pressed.connect(func(): _tutorial_open())
 	nav.add_child(btutor)
@@ -5791,19 +5797,19 @@ func _build_menu() -> void:
 	nav.add_child(lbl_set)
 	var bcmd := Button.new()
 	bcmd.text = _t("КОМАНДЫ / НАСТРОЙКИ", "COMMANDS / SETTINGS")
-	bcmd.custom_minimum_size = Vector2(0, 46)
+	bcmd.custom_minimum_size = Vector2(0, 32)
 	bcmd.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	bcmd.pressed.connect(func(): _toggle_cmd_editor(true))
 	nav.add_child(bcmd)
 	var bacc := Button.new()
 	bacc.text = "АККАУНТ"
-	bacc.custom_minimum_size = Vector2(0, 46)
+	bacc.custom_minimum_size = Vector2(0, 32)
 	bacc.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	bacc.pressed.connect(func(): _accounts_open())
 	nav.add_child(bacc)
 	var bquit := Button.new()
 	bquit.text = "ВЫХОД"
-	bquit.custom_minimum_size = Vector2(0, 46)
+	bquit.custom_minimum_size = Vector2(0, 32)
 	bquit.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	bquit.pressed.connect(func(): _save_account(); get_tree().quit())
 	nav.add_child(bquit)
