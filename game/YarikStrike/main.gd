@@ -2,7 +2,7 @@ extends Node3D
 
 const GRAV := 22.0
 const EYE := 1.62
-const MAPS := ["dust", "arena", "maze", "nuke", "mirage", "train", "arena1v1", "dust_night"]
+const MAPS := ["dust", "arena", "maze", "nuke", "mirage", "train", "arena1v1", "dust_night", "inferno", "overpass", "vertigo"]
 const ASSET_DIRS := ["mods", "textures", "models", "maps", "servers"]
 var custom_tex := {}
 var custom_maps: Array = []
@@ -161,6 +161,15 @@ var noise_pos := Vector3.ZERO
 var noise_t := 0.0
 var minimap_zones: Array = []
 var radio_idx := 0
+var cross_lines: Array = []
+var cross_dot_rect: ColorRect
+var cross_color := Color("9dffb0")
+var cross_gap := 4.0
+var cross_size := 8.0
+var cross_dot := false
+var hostage_node = null
+var hostage_pos := Vector3.ZERO
+var hostage_progress := 0.0
 var reload_t := 0.0
 var heat := 0.0
 var equip_t := 0.0
@@ -486,6 +495,17 @@ func _gen_sfx(kind: String, dur: float) -> AudioStreamWAV:
 	return w
 
 
+func _step_material() -> String:
+	match str(state.get("map", "dust")):
+		"dust", "dust_night", "inferno", "mirage":
+			return "sand"
+		"maze":
+			return "wood"
+		"arena", "nuke", "overpass", "vertigo", "train", "arena1v1":
+			return "metal"
+	return "concrete"
+
+
 func _play_sfx(name: String) -> void:
 	if not sfx.has(name) or sfx_players.is_empty():
 		return
@@ -495,6 +515,10 @@ func _play_sfx(name: String) -> void:
 	sfx_i += 1
 	ap.stream = sfx[name]
 	ap.volume_db = linear_to_db(clampf(sfx_vol, 0.01, 1.0))
+	if name == "step":
+		ap.pitch_scale = float({"sand": 0.9, "wood": 1.15, "metal": 1.35, "concrete": 1.0}.get(_step_material(), 1.0))
+	else:
+		ap.pitch_scale = 1.0
 	ap.play()
 
 
@@ -835,6 +859,9 @@ func _map_boxes(name: String) -> Array:
 		"train": return _map_train()
 		"arena1v1": return _map_arena1v1()
 		"dust_night": return _map_dust_night()
+		"inferno": return _map_inferno()
+		"overpass": return _map_overpass()
+		"vertigo": return _map_vertigo()
 	return _map_dust()
 
 
@@ -5724,6 +5751,53 @@ func _map_maze() -> Array:
 	return a
 
 
+func _map_inferno() -> Array:
+	var a := []
+	a.append(_b(0, -0.5, 0, 60, 1, 60, "b9a98b"))
+	a.append(_b(0, 3.5, -30.5, 60, 7, 1, "d6bf8f"))
+	a.append(_b(0, 3.5, 30.5, 60, 7, 1, "d6bf8f"))
+	a.append(_b(-30.5, 3.5, 0, 1, 7, 60, "d6bf8f"))
+	a.append(_b(30.5, 3.5, 0, 1, 7, 60, "d6bf8f"))
+	a.append(_b(-8, 2.2, 0, 1, 4.4, 26, "c99b82"))
+	a.append(_b(10, 2.2, -6, 1, 4.4, 30, "c99b82"))
+	a.append(_b(0, 0.8, 8, 3, 1.6, 3, "8f6f48"))
+	a.append(_b(-18, 0.8, -14, 3, 1.6, 3, "9a7b52"))
+	a.append(_b(20, 0.8, 18, 2.4, 1.6, 2.4, "8f6f48"))
+	a.append(_b(-20, 1.5, 16, 5, 3, 1, "d6bf8f"))
+	return a
+
+
+func _map_overpass() -> Array:
+	var a := []
+	a.append(_b(0, -0.5, 0, 64, 1, 64, "aeb6b2"))
+	a.append(_b(0, 3.5, -30.5, 64, 7, 1, "b8b3a6"))
+	a.append(_b(0, 3.5, 30.5, 64, 7, 1, "b8b3a6"))
+	a.append(_b(-30.5, 3.5, 0, 1, 7, 64, "b8b3a6"))
+	a.append(_b(30.5, 3.5, 0, 1, 7, 64, "b8b3a6"))
+	a.append(_b(0, 0.5, 0, 18, 1.0, 18, "8f989e"))
+	a.append(_b(0, 1.2, 0, 10, 2.4, 10, "c9c3b4"))
+	a.append(_b(-16, 1.2, -10, 6, 2.4, 1, "8f989e"))
+	a.append(_b(16, 1.2, 10, 6, 2.4, 1, "8f989e"))
+	a.append(_b(-20, 0.8, 18, 3, 1.6, 3, "8f989e"))
+	a.append(_b(20, 0.8, -18, 3, 1.6, 3, "8f989e"))
+	return a
+
+
+func _map_vertigo() -> Array:
+	var a := []
+	a.append(_b(0, -0.5, 0, 50, 1, 50, "c9c3b4"))
+	a.append(_b(0, 3.5, -25.5, 50, 7, 1, "cfc6b4"))
+	a.append(_b(0, 3.5, 25.5, 50, 7, 1, "cfc6b4"))
+	a.append(_b(-25.5, 3.5, 0, 1, 7, 50, "cfc6b4"))
+	a.append(_b(25.5, 3.5, 0, 1, 7, 50, "cfc6b4"))
+	a.append(_b(0, 1.5, 0, 10, 3, 10, "b8b3a6"))
+	a.append(_b(-12, 0.8, -8, 3, 1.6, 3, "cfc6b4"))
+	a.append(_b(12, 0.8, 8, 3, 1.6, 3, "cfc6b4"))
+	a.append(_b(-15, 0.8, 12, 1, 1.6, 8, "8f989e"))
+	a.append(_b(15, 0.8, -12, 1, 1.6, 8, "8f989e"))
+	return a
+
+
 func _map_nuke() -> Array:
 	var a := []
 	a.append(_b(0, -0.5, 0, 64, 1, 64, "99875b"))
@@ -5800,6 +5874,9 @@ func _spawn_points(name: String) -> Array:
 		"train": return [Vector3(-24, 0, 14), Vector3(18, 0, -18), Vector3(-16, 0, -24), Vector3(20, 0, 16), Vector3(0, 0, -26)]
 		"arena1v1": return [Vector3(-10, 0, 10), Vector3(10, 0, 10), Vector3(-10, 0, -10), Vector3(10, 0, -10), Vector3(0, 0, -11)]
 		"dust_night": return [Vector3(-8.06, 2.88, -32.83), Vector3(-8.06, 2.88, -34.56), Vector3(-8.06, 2.88, -36.29), Vector3(-6.34, 2.88, -36.29), Vector3(-6.34, 2.88, -34.56), Vector3(-6.34, 2.88, -32.83), Vector3(-4.61, 2.88, -36.29), Vector3(-4.61, 2.88, -34.56)]
+		"inferno": return [Vector3(-20, 0, -20), Vector3(20, 0, -20), Vector3(-20, 0, 20), Vector3(20, 0, 20), Vector3(0, 0, -24)]
+		"overpass": return [Vector3(-22, 0, -22), Vector3(22, 0, -22), Vector3(-22, 0, 22), Vector3(22, 0, 22), Vector3(0, 0, -26)]
+		"vertigo": return [Vector3(-16, 0, -16), Vector3(16, 0, -16), Vector3(-16, 0, 16), Vector3(16, 0, 16), Vector3(0, 0, -22)]
 	return []
 
 
@@ -5841,6 +5918,9 @@ func _player_spawn(name: String) -> Vector3:
 		"train": return Vector3(0, 0, 28)
 		"arena1v1": return Vector3(0, 0, 11)
 		"dust_night": return Vector3(0, 0, 22)
+		"inferno": return Vector3(0, 0, 25)
+		"overpass": return Vector3(0, 0, 28)
+		"vertigo": return Vector3(0, 0, 20)
 	return Vector3(0, 0, 22)
 
 
@@ -5881,6 +5961,9 @@ func _ct_spawn(name: String) -> Vector3:
 		"train": return Vector3(0, 0, -28)
 		"arena1v1": return Vector3(0, 0, -11)
 		"dust_night": return Vector3(0, 0, -22)
+		"inferno": return Vector3(0, 0, -25)
+		"overpass": return Vector3(0, 0, -28)
+		"vertigo": return Vector3(0, 0, -20)
 	return Vector3(0, 0, -22)
 
 
@@ -6010,10 +6093,14 @@ func load_map(name: String) -> void:
 	bomb = null
 	carried = null
 	minimap_blocks.clear()
+	hostage_node = null
+	hostage_progress = 0.0
 	for b in _map_boxes(name):
 		add_box(b[0], b[1], b[2], b[3], b[4], b[5], b[6])
 		minimap_blocks.append([float(b[0]), float(b[2]), float(b[3]), float(b[5]), str(b[6])])
 	minimap_zones = _map_zone_labels(name)
+	if bool(state.get("hostage_mode", false)):
+		_spawn_hostage(name)
 	player.global_position = _player_spawn(name) + Vector3(0, 0.05, 0)
 	player.rotation = Vector3.ZERO
 	yaw = 0.0
@@ -6353,10 +6440,18 @@ func _build_ui() -> void:
 	hud.add_child(blind_overlay)
 	for r in [Rect2(-1, -12, 2, 8), Rect2(-1, 4, 2, 8), Rect2(-12, -1, 8, 2), Rect2(4, -1, 8, 2)]:
 		var cr := ColorRect.new()
-		cr.color = Color("9dffb0")
+		cr.color = cross_color
 		cr.position = r.position
 		cr.size = r.size
 		cross.add_child(cr)
+		cross_lines.append(cr)
+	cross_dot_rect = ColorRect.new()
+	cross_dot_rect.color = cross_color
+	cross_dot_rect.size = Vector2(2, 2)
+	cross_dot_rect.position = Vector2(-1, -1)
+	cross_dot_rect.visible = false
+	cross.add_child(cross_dot_rect)
+	_apply_crosshair()
 	for seg in [[Vector2(-9, -9), -45.0], [Vector2(9, -9), 45.0], [Vector2(-9, 9), 45.0], [Vector2(9, 9), -45.0]]:
 		var hp := ColorRect.new()
 		hp.color = Color("ffd84a")
@@ -6659,6 +6754,8 @@ func _build_menu() -> void:
 	menu_mode.add_item("королевская — 10 ботов", 11)
 	menu_mode.add_item("оружейная гонка — цепочка оружия", 12)
 	menu_mode.add_item("соревновательный 5x5 с ботами", 13)
+	menu_mode.add_item("захват заложника — спасти за 3 с", 14)
+	menu_mode.add_item("турнир — сетка 4 ботов", 15)
 	menu_mode.custom_minimum_size = Vector2(300, 30)
 	rowm.add_child(menu_mode)
 	vb.add_child(rowm)
@@ -6688,6 +6785,9 @@ func _build_menu() -> void:
 	menu_map.add_item("Стрельбище", 5)
 	menu_map.add_item("Арена 1 на 1", 6)
 	menu_map.add_item("Dust ночью", 7)
+	menu_map.add_item("Inferno (серые коробки)", 8)
+	menu_map.add_item("Overpass (серые коробки)", 9)
+	menu_map.add_item("Vertigo (серые коробки)", 10)
 	menu_map.custom_minimum_size = Vector2(300, 30)
 	rowmap.add_child(menu_map)
 	vb.add_child(rowmap)
@@ -6955,6 +7055,9 @@ func _build_pause() -> void:
 	pause_map.add_item("Стрельбище", 5)
 	pause_map.add_item("Арена 1 на 1", 6)
 	pause_map.add_item("Dust ночью", 7)
+	pause_map.add_item("Inferno", 8)
+	pause_map.add_item("Overpass", 9)
+	pause_map.add_item("Vertigo", 10)
 	pause_map.custom_minimum_size = Vector2(190, 30)
 	pause_map.item_selected.connect(_on_pause_map)
 	rowmap.add_child(pause_map)
@@ -8014,6 +8117,37 @@ func _execute(line: String) -> void:
 				anticheat = not anticheat
 			_save_profile()
 			_log("sv_anticheat = %s" % ("1" if anticheat else "0"), "8ff2a4")
+		"cl_crosshair_color":
+			if args.size() >= 3:
+				cross_color = Color(float(args[0]) / 255.0, float(args[1]) / 255.0, float(args[2]) / 255.0)
+				_apply_crosshair()
+				_log("цвет прицела: %s" % cross_color.to_html(false), "8ff2a4")
+		"cl_crosshair_gap":
+			if args.size() > 0:
+				cross_gap = clampf(float(args[0]), 0.0, 24.0)
+				_apply_crosshair()
+				_log("разрыв прицела: %.1f" % cross_gap, "8ff2a4")
+		"cl_crosshair_size":
+			if args.size() > 0:
+				cross_size = clampf(float(args[0]), 2.0, 24.0)
+				_apply_crosshair()
+				_log("размер прицела: %.1f" % cross_size, "8ff2a4")
+		"cl_crosshair_dot":
+			if args.size() > 0:
+				cross_dot = args[0] != "0"
+				_apply_crosshair()
+				_log("точка прицела: %s" % ("вкл" if cross_dot else "выкл"), "8ff2a4")
+		"ping":
+			var ping_ms: int = 0 if net_mode == "off" else int(clampf(net_acc * 1000.0, 0.0, 999.0))
+			_log("ping: %d мс · сеть: %s · игроков: %d" % [ping_ms, net_mode, players.size() + 1], "8ff2a4")
+		"map_export":
+			var mname: String = str(state.get("map", "dust"))
+			var wf := FileAccess.open(_asset_path("maps", mname + ".txt"), FileAccess.WRITE)
+			if wf != null:
+				for b in _map_boxes(mname):
+					wf.store_line("%s %s %s %s %s %s %s" % [b[0], b[1], b[2], b[3], b[4], b[5], b[6]])
+				wf.close()
+				_log("карта сохранена: " + mname + ".txt", "8ff2a4")
 		"comp", "companion":
 			toggle_companion()
 		"nick":
@@ -8503,6 +8637,7 @@ func _process(delta: float) -> void:
 	_update_bot_grenades(delta)
 	_update_live_grenades(delta)
 	_update_decals(delta)
+	_update_hostage(delta)
 	if state["mode"] == "playing" and not state["paused"]:
 		if state["game_mode"] == "survival":
 			state["wave_t"] = float(state["wave_t"]) + delta
@@ -8769,6 +8904,10 @@ func try_fire(alt: bool) -> void:
 		var q := PhysicsRayQueryParameters3D.create(from, from + dir * 220.0)
 		q.exclude = [player.get_rid()]
 		var hit := get_world_3d().direct_space_state.intersect_ray(q)
+		var _hd: float = 220.0
+		if hit:
+			_hd = from.distance_to(hit["position"])
+		_ally_fire_check(from, dir, _hd, pdmg)
 		if hit:
 			var col = hit["collider"]
 			var hit_local: bool = false
@@ -9184,7 +9323,7 @@ func spawn_ally_bot(pos: Vector3, bname: String) -> void:
 	gun.material_override = gm
 	b.add_child(gun)
 	add_child(b)
-	ally_bots.append({"node": b, "name": bname, "cd": randf_range(0.4, 0.9), "spawn": pos})
+	ally_bots.append({"node": b, "name": bname, "cd": randf_range(0.4, 0.9), "spawn": pos, "hp": 100.0})
 
 
 func _update_ally_bots(delta: float) -> void:
@@ -9420,10 +9559,25 @@ func kill_bot(b) -> void:
 	_killfeed_add(my_nick, str(b.get("name", "ЧИПС")), str(weapons[weapon]["name"]))
 	if is_instance_valid(b.get("node")) and randf() < 0.65:
 		_spawn_pickup("weapon" if randf() < 0.35 else "ammo", b["node"].global_position + Vector3(0, 0.1, 0))
+	if bool(state.get("tournament", false)):
+		var tlog: Array = state.get("tourney_log", [])
+		tlog.append(str(b.get("name", "ЧИПС")))
+		state["tourney_log"] = tlog
+		var trnd: int = int(state.get("tourney_round", 1))
+		if trnd >= 3:
+			state["match_kills"] = state["kills"]
+			_win()
+			return
+		state["tourney_round"] = trnd + 1
+		state["kills"] = 0
+		state["match_kills"] = 1
+		_feed("ТУРНИР: раунд %d/3 пройден · сетка: %s" % [trnd, str(tlog)])
+		return
 	if bool(state.get("arms_race", false)):
 		var chain := ["pistol", "pp", "rifle", "shotgun", "sniper", "revolver", "knife"]
 		var ridx: int = int(state.get("race_idx", 0)) + 1
 		if ridx >= chain.size():
+			_unlock_achievement("arms_race")
 			state["match_kills"] = state["kills"]
 			_win()
 			return
@@ -9651,6 +9805,10 @@ func _match_end(won: bool, draw := false) -> void:
 	if won and not draw:
 		total_wins += 1
 		daily_wins += 1
+		if int(state.get("deaths", 0)) == 0:
+			_unlock_achievement("no_death_win")
+		if str(state.get("map", "")) == "mirage":
+			_unlock_achievement("mirage_master")
 	_daily_check()
 	total_kills += kills
 	weekly_kills += kills
@@ -9778,7 +9936,35 @@ func _update_bots(delta: float) -> void:
 		elif not b.has("last_seen"):
 			b["last_seen"] = node.global_position
 		var move_dir := Vector3.ZERO
-		if not sees_player and dist > 6.0:
+		if state["game_mode"] == "buy" and bomb != null:
+			var bpos: Vector3 = bomb["pos"]
+			if node.global_position.distance_to(bpos) < 1.9:
+				b["defuse_t"] = float(b.get("defuse_t", 0.0)) + delta
+				if float(b["defuse_t"]) >= 5.0:
+					if bomb != null and is_instance_valid(bomb.get("node")):
+						bomb["node"].queue_free()
+					bomb = null
+					state["defuse_t"] = 0.0
+					_play_sfx("defuse")
+					_feed("бот обезвредил C4")
+					_round_end(str(state["team"]) == "ct", "bot_defuse")
+				move_dir = Vector3.ZERO
+			else:
+				move_dir = bpos - node.global_position
+				move_dir.y = 0.0
+				if move_dir.length() > 0.2:
+					move_dir = move_dir.normalized()
+		elif state["game_mode"] == "buy" and not sees_player and not bomb_zones.is_empty():
+			var bzi: int = max(0, bots.find(b))
+			var bz: Vector3 = bomb_zones[bzi % bomb_zones.size()]
+			var site_goal := Vector3(bz.x, node.global_position.y, bz.y)
+			move_dir = site_goal - node.global_position
+			move_dir.y = 0.0
+			if move_dir.length() < 2.0:
+				move_dir = Vector3.ZERO
+			else:
+				move_dir = move_dir.normalized()
+		elif not sees_player and dist > 6.0:
 			var ls: Vector3 = b["last_seen"]
 			move_dir = ls - node.global_position
 			move_dir.y = 0.0
@@ -10813,6 +10999,77 @@ func _map_zone_labels(name: String) -> Array:
 
 
 
+func _apply_crosshair() -> void:
+	if cross_lines.size() == 4:
+		cross_lines[0].position = Vector2(-1, -cross_gap - cross_size)
+		cross_lines[0].size = Vector2(2, cross_size)
+		cross_lines[1].position = Vector2(-1, cross_gap)
+		cross_lines[1].size = Vector2(2, cross_size)
+		cross_lines[2].position = Vector2(-cross_gap - cross_size, -1)
+		cross_lines[2].size = Vector2(cross_size, 2)
+		cross_lines[3].position = Vector2(cross_gap, -1)
+		cross_lines[3].size = Vector2(cross_size, 2)
+		for ln in cross_lines:
+			ln.color = cross_color
+	if cross_dot_rect != null and is_instance_valid(cross_dot_rect):
+		cross_dot_rect.visible = cross_dot
+		cross_dot_rect.color = cross_color
+
+
+func _ally_fire_check(from: Vector3, dir: Vector3, max_dist: float, dmg: float) -> void:
+	var keep: Array = []
+	for a in ally_bots:
+		var nd = a.get("node")
+		if not is_instance_valid(nd):
+			continue
+		var chest: Vector3 = nd.global_position + Vector3(0, 1.1, 0)
+		var to_a: Vector3 = chest - from
+		var t: float = to_a.dot(dir)
+		if t > 0.5 and t < max_dist and (chest - (from + dir * t)).length() < 0.55:
+			a["hp"] = float(a.get("hp", 100.0)) - dmg * 0.8
+			if state["game_mode"] == "buy":
+				state["money"] = max(0, int(state["money"]) - 300)
+			_feed("штраф за союзника: -$300")
+			if float(a["hp"]) <= 0.0:
+				nd.queue_free()
+				_feed("союзник убит — штраф")
+				a["dead"] = true
+				continue
+		keep.append(a)
+	if keep.size() != ally_bots.size():
+		ally_bots = keep
+
+
+func _spawn_hostage(name: String) -> void:
+	hostage_pos = _ct_spawn(name) + Vector3(0.0, 0.05, 0.0)
+	hostage_progress = 0.0
+	var mi := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = Vector3(0.6, 1.2, 0.5)
+	mi.mesh = bm
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color("e8d27a")
+	mi.material_override = m
+	level_root.add_child(mi)
+	mi.global_position = hostage_pos + Vector3(0, 0.6, 0)
+	hostage_node = mi
+
+
+func _update_hostage(delta: float) -> void:
+	if not bool(state.get("hostage_mode", false)) or not alive or hostage_node == null or not is_instance_valid(hostage_node):
+		return
+	if player.global_position.distance_to(hostage_pos) < 2.4:
+		hostage_progress = minf(3.0, hostage_progress + delta)
+		_show_hint("спасаю заложника: %.1f / 3.0 (стой рядом)" % hostage_progress)
+		if hostage_progress >= 3.0:
+			_feed("заложник спасён!")
+			_play_sfx("win")
+			_unlock_achievement("hostage_savior")
+			_win()
+	else:
+		hostage_progress = maxf(0.0, hostage_progress - delta * 0.5)
+
+
 func _show_hint(text: String) -> void:
 	state["hint"] = text
 
@@ -10879,6 +11136,8 @@ func start_game(split_mode := false) -> void:
 	state["boss"] = false
 	state["arms_race"] = false
 	state["comp5"] = false
+	state["hostage_mode"] = false
+	state["tournament"] = false
 	if _mi == 0:
 		state["game_mode"] = "dm"
 		state["match_kills"] = 20
@@ -10941,6 +11200,18 @@ func start_game(split_mode := false) -> void:
 		state["game_mode"] = "buy"
 		state["comp5"] = true
 		state["bot_count"] = 5
+	elif _mi == 14:
+		state["game_mode"] = "dm"
+		state["bot_count"] = 4
+		state["match_kills"] = 999
+		state["hostage_mode"] = true
+	elif _mi == 15:
+		state["game_mode"] = "dm"
+		state["bot_count"] = 1
+		state["match_kills"] = 1
+		state["tournament"] = true
+		state["tourney_round"] = 1
+		state["tourney_log"] = []
 	has_bomb = state["game_mode"] == "buy" and str(state["team"]) == "t"
 	state["round"] = 1
 	state["round_wins"] = 0
@@ -11998,8 +12269,8 @@ func _ac_allow_move(id: int, pos: Vector3) -> bool:
 	var dt: float = max(0.001, float(now - int(tr["t"])) / 1000.0)
 	var step: float = (pos - Vector3(tr["pos"])).length()
 	move_track[id] = {"pos": pos, "t": now}
-	if step / dt > 22.0 or step > 8.0:
-		_ac_note("move speed %.0f m/s" % (step / dt))
+	if step / dt > 22.0 or step > 8.0 or absf(pos.y - Vector3(tr["pos"]).y) > 6.0 or pos.y < -80.0:
+		_ac_note("move speed %.0f m/s / teleport" % (step / dt))
 		return false
 	return true
 
@@ -13092,6 +13363,8 @@ func _start_custom_map(key: String) -> void:
 	state["boss"] = false
 	state["arms_race"] = false
 	state["comp5"] = false
+	state["hostage_mode"] = false
+	state["tournament"] = false
 	if _mi == 0:
 		state["game_mode"] = "dm"
 		state["match_kills"] = 20
@@ -13154,6 +13427,18 @@ func _start_custom_map(key: String) -> void:
 		state["game_mode"] = "buy"
 		state["comp5"] = true
 		state["bot_count"] = 5
+	elif _mi == 14:
+		state["game_mode"] = "dm"
+		state["bot_count"] = 4
+		state["match_kills"] = 999
+		state["hostage_mode"] = true
+	elif _mi == 15:
+		state["game_mode"] = "dm"
+		state["bot_count"] = 1
+		state["match_kills"] = 1
+		state["tournament"] = true
+		state["tourney_round"] = 1
+		state["tourney_log"] = []
 	has_bomb = state["game_mode"] == "buy" and str(state["team"]) == "t"
 	state["round"] = 1
 	state["round_wins"] = 0
@@ -13259,6 +13544,11 @@ const ACHIEVEMENTS := [
 	{"id": "wins_10", "name": "Серия", "desc": "10 побед", "xp": 250},
 	{"id": "match_15k", "name": "Мясорубка", "desc": "15 фрагов за матч", "xp": 150},
 	{"id": "headshot_20", "name": "Снайпер голов", "desc": "20 хедшотов", "xp": 200},
+	{"id": "headshot_5", "name": "Меткий глаз", "desc": "5 хедшотов", "xp": 80},
+	{"id": "no_death_win", "name": "Без потерь", "desc": "победа без смертей", "xp": 180},
+	{"id": "hostage_savior", "name": "Спасатель", "desc": "спасти заложника", "xp": 220},
+	{"id": "arms_race", "name": "Гонка вооружений", "desc": "победить в оружейной гонке", "xp": 220},
+	{"id": "mirage_master", "name": "Хозяин Mirage", "desc": "победа на Mirage", "xp": 150},
 ]
 
 var headshots_total := 0
@@ -13309,6 +13599,8 @@ func _check_achievements() -> void:
 		_unlock_achievement("win_first")
 	if total_wins >= 10:
 		_unlock_achievement("wins_10")
+	if headshots_total >= 5:
+		_unlock_achievement("headshot_5")
 	if headshots_total >= 20:
 		_unlock_achievement("headshot_20")
 
